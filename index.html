@@ -1,0 +1,2492 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="referrer" content="strict-origin-when-cross-origin" />
+  <title>yt-dlp Command Builder</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg-0: #060a12;
+      --bg-1: #0c1322;
+      --bg-2: #111b2e;
+      --bg-3: #18253d;
+      --border: #1e2d47;
+      --border-hi: #2d4266;
+      --text: #e2e8f0;
+      --text-dim: #94a3b8;
+      --text-muted: #64748b;
+      --cyan: #22d3ee;
+      --cyan-bg: rgba(34, 211, 238, 0.14);
+      --cyan-bd: rgba(34, 211, 238, 0.35);
+      --emerald: #34d399;
+      --emerald-bg: rgba(52, 211, 153, 0.14);
+      --emerald-bd: rgba(52, 211, 153, 0.35);
+      --amber: #fbbf24;
+      --amber-bg: rgba(251, 191, 36, 0.12);
+      --rose: #fb7185;
+      --rose-bg: rgba(251, 113, 133, 0.14);
+      --purple: #c084fc;
+      --radius: 10px;
+      --radius-sm: 7px;
+      --font-sans: 'Inter', system-ui, -apple-system, sans-serif;
+      --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html, body {
+      background: var(--bg-0);
+      color: var(--text);
+      font-family: var(--font-sans);
+      font-size: 12.5px;
+      line-height: 1.35;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Single-Viewport Cockpit Layout on Desktop */
+    .app-shell {
+      display: flex;
+      flex-direction: column;
+      min-height: 100vh;
+      max-width: 1480px;
+      margin: 0 auto;
+      padding: 8px 12px;
+      gap: 8px;
+    }
+    @media (min-width: 1024px) and (min-height: 680px) {
+      html, body { height: 100vh; overflow: hidden; }
+      .app-shell { height: 100vh; overflow: hidden; }
+    }
+
+    /* Custom Scrollbars */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: #263652; border-radius: 99px; }
+    ::-webkit-scrollbar-thumb:hover { background: #374e75; }
+
+    /* Utility Classes */
+    .hidden { display: none !important; }
+    .mono { font-family: var(--font-mono); }
+    .muted { color: var(--text-dim); }
+    .truncate { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+    /* Cards & Surfaces */
+    .card {
+      background: var(--bg-1);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 10px 12px;
+    }
+    .subcard {
+      background: var(--bg-0);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 6px 8px;
+    }
+
+    /* Buttons */
+    button {
+      font-family: inherit;
+      font-size: 11.5px;
+      color: var(--text);
+      background: var(--bg-2);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 4px 9px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      transition: background 0.14s, border-color 0.14s, color 0.14s;
+      white-space: nowrap;
+    }
+    button:hover { background: var(--bg-3); border-color: var(--border-hi); }
+    button.active { background: var(--cyan-bg); border-color: var(--cyan-bd); color: var(--cyan); font-weight: 600; }
+    button.btn-primary { background: linear-gradient(135deg, #06b6d4, #10b981); border: none; color: #041019; font-weight: 700; padding: 5px 12px; }
+    button.btn-primary:hover { filter: brightness(1.1); }
+    button.btn-danger { background: var(--rose-bg); border-color: rgba(251, 113, 133, 0.35); color: var(--rose); }
+    button.btn-danger:hover { background: rgba(251, 113, 133, 0.24); }
+    button.btn-emerald { background: var(--emerald-bg); border-color: var(--emerald-bd); color: var(--emerald); font-weight: 600; }
+    button.btn-xs { padding: 2px 6px; font-size: 10.5px; border-radius: 5px; }
+
+    /* Inputs & Selects */
+    input[type="text"], input[type="number"], input[type="date"], input[type="password"], select, textarea {
+      background: var(--bg-0);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      color: var(--text);
+      font-family: inherit;
+      font-size: 12px;
+      height: 29px;
+      padding: 0 8px;
+      outline: none;
+      width: 100%;
+      transition: border-color 0.15s;
+    }
+    textarea { height: auto; padding: 5px 8px; resize: none; }
+    input:focus, select:focus, textarea:focus { border-color: var(--cyan); }
+    input:disabled { opacity: 0.45; cursor: not-allowed; }
+    input[type="checkbox"] { accent-color: var(--cyan); width: 13px; height: 13px; cursor: pointer; }
+    input[type="range"] { accent-color: var(--cyan); cursor: pointer; }
+
+    /* =========================================================================
+       TOP HEADER (~92px)
+       ========================================================================= */
+    .top-header {
+      flex-shrink: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      position: relative;
+      z-index: 30;
+    }
+    .header-row1 {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+    .brand-icon {
+      width: 28px;
+      height: 28px;
+      border-radius: 8px;
+      background: linear-gradient(135deg, #06b6d4, #10b981);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #041019;
+      flex-shrink: 0;
+    }
+    .brand-title { font-size: 14px; font-weight: 700; letter-spacing: -0.02em; color: #fff; }
+    .presets-bar {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      overflow-x: auto;
+      padding-bottom: 1px;
+    }
+    .presets-bar button {
+      padding: 3px 8px;
+      font-size: 11px;
+      border-radius: 99px;
+      background: var(--bg-1);
+    }
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      flex-shrink: 0;
+    }
+    .seg-group {
+      display: inline-flex;
+      background: var(--bg-1);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 2px;
+      gap: 2px;
+    }
+    .seg-group button {
+      border: none;
+      background: transparent;
+      padding: 3px 7px;
+      font-size: 11px;
+      color: var(--text-dim);
+      border-radius: 5px;
+    }
+    .seg-group button.active {
+      background: var(--cyan-bg);
+      color: var(--cyan);
+    }
+
+    /* Live Command Bar */
+    .cmd-bar {
+      background: var(--bg-1);
+      border: 1px solid var(--border-hi);
+      border-radius: var(--radius);
+      padding: 8px 12px;
+      font-family: var(--font-mono);
+      font-size: 12.5px;
+      white-space: nowrap;
+      overflow-x: auto;
+      min-height: 38px;
+      display: flex;
+      align-items: center;
+      box-shadow: inset 0 1px 4px rgba(0, 0, 0, 0.45);
+    }
+    .tok-bin { color: #38bdf8; font-weight: 600; }
+    .tok-flag { color: #34d399; }
+    .tok-val { color: #fbbf24; }
+    .tok-url { color: #c084fc; }
+    .tok-dim { opacity: 0.48; }
+
+    /* Floating Popovers (Explain & API Key) */
+    .popover {
+      position: absolute;
+      background: var(--bg-1);
+      border: 1px solid var(--border-hi);
+      border-radius: var(--radius);
+      box-shadow: 0 16px 40px rgba(0, 0, 0, 0.65);
+      padding: 12px;
+      z-index: 60;
+    }
+    #explainPopover {
+      top: 44px;
+      right: 0;
+      width: min(680px, 95vw);
+      max-height: 340px;
+      overflow-y: auto;
+    }
+    .explain-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+      gap: 6px;
+      margin-top: 8px;
+    }
+    .explain-item {
+      background: var(--bg-0);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 5px 8px;
+      font-size: 11px;
+      display: flex;
+      gap: 6px;
+      align-items: baseline;
+    }
+
+    /* =========================================================================
+       MIDDLE BAND (~245px - 265px, 12-Col Grid)
+       ========================================================================= */
+    .mid-band {
+      flex-shrink: 0;
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 8px;
+    }
+    @media (min-width: 1024px) {
+      .mid-band {
+        grid-template-columns: 8fr 4fr;
+      }
+    }
+
+    .url-time-card {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      justify-content: space-between;
+      position: relative;
+    }
+    .url-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .url-input-wrap { flex: 1; min-width: 200px; position: relative; }
+    .status-strip {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 11px;
+      color: var(--text-dim);
+      min-height: 18px;
+    }
+    .status-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      display: inline-block;
+      margin-right: 5px;
+      flex-shrink: 0;
+    }
+    .playlist-banner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      background: rgba(99, 102, 241, 0.12);
+      border: 1px solid rgba(99, 102, 241, 0.35);
+      border-radius: var(--radius-sm);
+      padding: 4px 8px;
+      font-size: 11px;
+      color: #c7d2fe;
+    }
+
+    /* Time Range Section inside Left Card */
+    .time-toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+      padding-top: 6px;
+      border-top: 1px solid var(--border);
+    }
+    .toggle-switch {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      cursor: pointer;
+      user-select: none;
+      font-weight: 600;
+      font-size: 12px;
+      color: #fff;
+    }
+    .toggle-track {
+      width: 34px;
+      height: 18px;
+      background: #263652;
+      border-radius: 99px;
+      position: relative;
+      transition: background 0.18s;
+    }
+    .toggle-track::after {
+      content: '';
+      position: absolute;
+      top: 2px;
+      left: 2px;
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: #fff;
+      transition: transform 0.18s;
+    }
+    .toggle-input:checked + .toggle-track { background: #06b6d4; }
+    .toggle-input:checked + .toggle-track::after { transform: translateX(16px); }
+
+    .time-body {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      transition: opacity 0.15s;
+    }
+    .time-body.disabled { opacity: 0.42; pointer-events: none; }
+
+    /* Dual-Thumb Slider */
+    .slider-wrap { padding: 6px 8px 0; }
+    .dual-track {
+      position: relative;
+      height: 8px;
+      border-radius: 99px;
+      background: #1e2d47;
+      touch-action: none;
+      user-select: none;
+    }
+    .dual-range {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      border-radius: 99px;
+      background: linear-gradient(90deg, #06b6d4, #10b981);
+      pointer-events: none;
+    }
+    .dual-thumb {
+      position: absolute;
+      top: 50%;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: #f8fafc;
+      border: 3px solid #06b6d4;
+      transform: translate(-50%, -50%);
+      cursor: grab;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.55);
+      z-index: 5;
+      touch-action: none;
+    }
+    .dual-thumb:hover, .dual-thumb.active { transform: translate(-50%, -50%) scale(1.15); cursor: grabbing; }
+    .dual-thumb.end { border-color: #10b981; }
+    .dual-thumb.locked { opacity: 0.4; cursor: not-allowed; border-color: #64748b; }
+    .slider-labels {
+      display: flex;
+      justify-content: space-between;
+      font-family: var(--font-mono);
+      font-size: 10px;
+      color: var(--text-muted);
+      margin-top: 4px;
+    }
+
+    /* Compact Start / End Controls Row */
+    .time-controls-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .time-box {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      background: var(--bg-0);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 3px 6px;
+    }
+    .time-box input {
+      width: 74px;
+      height: 24px;
+      text-align: center;
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      padding: 0 4px;
+    }
+    .time-box .nudge { padding: 2px 5px; font-size: 10px; font-family: var(--font-mono); }
+
+    .queued-clips {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      flex-wrap: wrap;
+    }
+    .clip-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      background: var(--emerald-bg);
+      border: 1px solid var(--emerald-bd);
+      color: var(--emerald);
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      padding: 1px 6px;
+      border-radius: 5px;
+    }
+    .clip-chip button { border: none; background: transparent; padding: 0 2px; color: var(--rose); font-weight: 700; }
+
+    /* Right 4-Col: Video Preview & Sync Card */
+    .preview-card {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 7px;
+      position: relative;
+    }
+    .preview-stage {
+      position: relative;
+      width: 100%;
+      height: 152px;
+      background: var(--bg-0);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .preview-stage iframe {
+      width: 100%;
+      height: 100%;
+      border: 0;
+      display: block;
+    }
+    .preview-placeholder {
+      text-align: center;
+      padding: 12px;
+      color: var(--text-muted);
+      font-size: 11px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+    }
+
+    /* Crisp Thumbnail Preview Card (for file:// & Error 153 fallback) */
+    .thumb-card {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-end;
+      background-size: cover;
+      background-position: center;
+      background-color: #090f1d;
+    }
+    .thumb-overlay {
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(180deg, rgba(6,10,18,0.68) 0%, rgba(6,10,18,0.22) 42%, rgba(6,10,18,0.92) 100%);
+    }
+    .thumb-top {
+      position: absolute;
+      top: 6px;
+      left: 6px;
+      right: 6px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 4px;
+      z-index: 2;
+    }
+    .thumb-badge {
+      font-size: 10px;
+      padding: 2px 6px;
+      border-radius: 5px;
+      background: rgba(6, 10, 18, 0.85);
+      border: 1px solid rgba(251, 191, 36, 0.45);
+      color: var(--amber);
+      max-width: 72%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .thumb-dur {
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      font-weight: 600;
+      padding: 2px 6px;
+      border-radius: 5px;
+      background: rgba(6, 10, 18, 0.88);
+      border: 1px solid var(--emerald-bd);
+      color: var(--emerald);
+    }
+    .thumb-bottom {
+      position: relative;
+      z-index: 2;
+      padding: 7px 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .thumb-title {
+      font-size: 11.5px;
+      font-weight: 600;
+      color: #fff;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .thumb-meta-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      font-size: 10.5px;
+      color: var(--text-dim);
+    }
+    .thumb-actions {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .thumb-actions a {
+      text-decoration: none;
+      color: var(--cyan);
+      background: rgba(6, 10, 18, 0.8);
+      border: 1px solid var(--cyan-bd);
+      padding: 2px 6px;
+      border-radius: 5px;
+      font-size: 10px;
+      font-weight: 500;
+    }
+    .thumb-actions a:hover { background: var(--cyan-bg); }
+
+    .preview-controls {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 5px;
+    }
+    .preview-controls .btn-row { display: flex; gap: 4px; flex: 1; }
+    .preview-controls .btn-row button { flex: 1; padding: 4px 6px; font-size: 11px; }
+
+    /* =========================================================================
+       BOTTOM BAND (flex: 1; min-height: 0; Settings Deck)
+       ========================================================================= */
+    .bottom-band {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+    .tab-bar {
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 6px;
+      overflow-x: auto;
+    }
+    .tab-bar button {
+      padding: 5px 11px;
+      font-size: 12px;
+      background: transparent;
+      border: 1px solid transparent;
+      color: var(--text-dim);
+    }
+    .tab-bar button:hover { background: var(--bg-1); color: var(--text); }
+    .tab-bar button.active {
+      background: var(--cyan-bg);
+      border-color: var(--cyan-bd);
+      color: var(--cyan);
+    }
+    .badge-count {
+      background: var(--bg-3);
+      color: var(--text);
+      font-size: 10px;
+      padding: 0 5px;
+      border-radius: 99px;
+    }
+
+    .tab-content-wrap {
+      flex: 1;
+      min-height: 0;
+      overflow-y: auto;
+    }
+    .tab-panel {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 10px;
+    }
+    @media (min-width: 900px) {
+      .tab-panel {
+        grid-template-columns: repeat(3, 1fr);
+      }
+    }
+    .tab-panel.single-col { grid-template-columns: 1fr; }
+
+    .panel-card {
+      background: var(--bg-1);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .panel-title {
+      font-size: 12px;
+      font-weight: 700;
+      color: #fff;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 5px;
+    }
+    .field-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 7px;
+    }
+    .field { display: flex; flex-direction: column; gap: 3px; }
+    .field label { font-size: 10.5px; color: var(--text-dim); font-weight: 500; }
+    .check-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 5px 8px;
+    }
+    .check-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11.5px;
+      color: var(--text);
+      cursor: pointer;
+      user-select: none;
+    }
+    .chips-row { display: flex; flex-wrap: wrap; gap: 4px; }
+    .chip-btn {
+      padding: 2px 6px;
+      font-size: 10.5px;
+      font-family: var(--font-mono);
+      background: var(--bg-0);
+      border: 1px solid var(--border);
+      color: var(--text-dim);
+      border-radius: 5px;
+    }
+    .chip-btn.active { background: var(--cyan-bg); border-color: var(--cyan-bd); color: var(--cyan); }
+
+    /* Toast */
+    #toastBox {
+      position: fixed;
+      bottom: 14px;
+      right: 14px;
+      z-index: 100;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      pointer-events: none;
+    }
+    .toast {
+      background: var(--bg-2);
+      border: 1px solid var(--border-hi);
+      color: #fff;
+      padding: 7px 12px;
+      border-radius: 8px;
+      font-size: 11.5px;
+      font-weight: 500;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55);
+      transition: opacity 0.25s, transform 0.25s;
+    }
+    .toast.success { border-color: var(--emerald-bd); color: var(--emerald); }
+    .toast.warn { border-color: rgba(251, 191, 36, 0.45); color: var(--amber); }
+
+    /* API Key & Local Server Popovers */
+    #apiKeyPopover { top: 40px; right: 10px; width: 310px; }
+    #localServerPopover { top: 34px; right: 6px; width: 295px; }
+  </style>
+</head>
+<body>
+  <div id="toastBox"></div>
+
+  <div class="app-shell">
+    <!-- =======================================================================
+         TOP HEADER: Brand, Presets, Shell Mode, Actions + Live Command Bar
+         ======================================================================= -->
+    <header class="top-header">
+      <div class="header-row1">
+        <div class="brand">
+          <div class="brand-icon">
+            <svg width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.6">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+            </svg>
+          </div>
+          <span class="brand-title">yt-dlp Builder</span>
+        </div>
+
+        <div class="presets-bar">
+          <button data-preset="best" class="preset-btn">Best</button>
+          <button data-preset="mp4" class="preset-btn">MP4 H.264</button>
+          <button data-preset="mp3" class="preset-btn">MP3</button>
+          <button data-preset="clip" class="preset-btn" style="color:var(--cyan);">Clip</button>
+          <button data-preset="playlist" class="preset-btn">Playlist</button>
+          <button data-preset="4k" class="preset-btn">4K MKV</button>
+          <button data-preset="formats" class="preset-btn" style="color:var(--amber);">-F</button>
+        </div>
+
+        <div class="header-actions">
+          <div class="seg-group">
+            <button data-shell="cmd" class="shell-btn active">CMD</button>
+            <button data-shell="bat" class="shell-btn">.bat</button>
+            <button data-shell="ps" class="shell-btn">PS</button>
+            <button data-shell="bash" class="shell-btn">Bash</button>
+          </div>
+          <button id="btnExplain" title="Show flag-by-flag breakdown">Explain</button>
+          <button id="btnDownloadBat" title="Download Windows .bat script" style="color:var(--emerald);">↓ .bat</button>
+          <button id="btnResetAll" class="btn-danger">Reset</button>
+          <button id="btnCopyCmd" class="btn-primary">Copy</button>
+        </div>
+      </div>
+
+      <!-- Live Syntax-Highlighted Command Bar -->
+      <div id="commandOutput" class="cmd-bar" title="Click Copy to copy this command"></div>
+
+      <!-- Floating Explain Popover (Does NOT push page height) -->
+      <div id="explainPopover" class="popover hidden">
+        <div style="display:flex;align-items:center;justify-content:space-between;">
+          <strong style="color:#fff;font-size:12.5px;">Active Flag Breakdown</strong>
+          <button id="btnCloseExplain" class="btn-xs">Close</button>
+        </div>
+        <div id="explainList" class="explain-grid"></div>
+      </div>
+    </header>
+
+    <!-- =======================================================================
+         MIDDLE BAND: Left 8 Cols (URL + Time Range) | Right 4 Cols (Preview)
+         ======================================================================= -->
+    <section class="mid-band">
+      <!-- LEFT 8 COLS: Unified URL + Time Range Card -->
+      <div class="card url-time-card">
+        <!-- URL Row -->
+        <div class="url-row">
+          <div class="url-input-wrap" id="singleUrlWrap">
+            <input type="text" id="urlInput" placeholder="Paste YouTube, Twitch, Vimeo, or any yt-dlp URL..." />
+          </div>
+          <div class="url-input-wrap hidden" id="multiUrlWrap">
+            <textarea id="multiUrlInput" rows="2" class="mono" placeholder="Paste one URL per line..."></textarea>
+          </div>
+          <button id="btnLoadInfo" class="btn-emerald">Load Info</button>
+          <button id="btnApiKey" title="Optional YouTube Data API v3 Key for 100% reliable duration on file://">🔑</button>
+          <label class="check-item" style="font-size:11px;color:var(--text-dim);">
+            <input type="checkbox" id="multiUrlToggle" /> Batch
+          </label>
+        </div>
+
+        <!-- Optional YouTube API Key Popover -->
+        <div id="apiKeyPopover" class="popover hidden">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+            <strong style="font-size:11.5px;color:#fff;">YouTube Data API v3 Key (Optional)</strong>
+            <button id="btnCloseApiKey" class="btn-xs">&times;</button>
+          </div>
+          <p style="font-size:10.5px;color:var(--text-dim);margin-bottom:6px;">
+            Stored locally in your browser. Enables 100% reliable duration lookup even on <code>file://</code>.
+          </p>
+          <div style="display:flex;gap:5px;">
+            <input type="password" id="ytApiKeyInput" placeholder="AIzaSy..." />
+            <button id="btnSaveApiKey" class="btn-emerald">Save</button>
+          </div>
+        </div>
+
+        <!-- Status & Playlist Banner -->
+        <div class="status-strip">
+          <div id="statusBadge" style="display:flex;align-items:center;">
+            <span class="status-dot" style="background:var(--text-muted);"></span>
+            <span>Paste a YouTube URL to auto-fetch duration, or enter Total Duration manually.</span>
+          </div>
+          <span id="urlTimeHint" class="hidden mono" style="color:var(--amber);font-size:10.5px;"></span>
+        </div>
+
+        <div id="playlistBanner" class="playlist-banner hidden">
+          <span>Playlist detected (<code>list=</code>). Choose mode:</span>
+          <div style="display:flex;gap:5px;">
+            <button id="btnBannerSingle" class="btn-xs">Single (--no-playlist)</button>
+            <button id="btnBannerPlaylist" class="btn-xs active">Full Playlist (--yes-playlist)</button>
+          </div>
+        </div>
+
+        <!-- Time Range Toolbar -->
+        <div class="time-toolbar">
+          <label class="toggle-switch">
+            <input type="checkbox" id="enableTimeRange" class="toggle-input hidden" />
+            <span class="toggle-track"></span>
+            <span>Time Range</span>
+            <code class="mono" style="font-size:10.5px;color:var(--emerald);font-weight:500;">--download-sections</code>
+          </label>
+
+          <div class="seg-group">
+            <button data-rmode="custom" class="rmode-btn active">Start → End</button>
+            <button data-rmode="to-end" class="rmode-btn">Start → End (inf)</button>
+            <button data-rmode="from-start" class="rmode-btn">00:00 → End</button>
+            <button data-rmode="from-url" class="rmode-btn">URL Time</button>
+          </div>
+
+          <div style="display:flex;align-items:center;gap:6px;font-size:11px;">
+            <span class="muted">Dur:</span>
+            <input type="text" id="manualDurationInput" value="00:10:00" class="mono" style="width:68px;height:24px;text-align:center;font-size:11px;padding:0 4px;" title="Total Video Duration (HH:MM:SS or seconds)" />
+            <button id="btnCopyDurCmd" class="btn-xs" title='Copy: yt-dlp --print duration_string "URL"'>📋</button>
+            <span class="muted">Clip: <strong id="clipLenDisplay" class="mono" style="color:var(--emerald);">00:10:00</strong></span>
+          </div>
+        </div>
+
+        <!-- Time Range Body (Slider + Start/End Controls) -->
+        <div id="timeRangeBody" class="time-body disabled">
+          <div id="sliderWrap" class="slider-wrap">
+            <div id="dualTrack" class="dual-track">
+              <div id="dualRange" class="dual-range"></div>
+              <div id="thumbStart" class="dual-thumb" tabindex="0" aria-label="Start time"></div>
+              <div id="thumbEnd" class="dual-thumb end" tabindex="0" aria-label="End time"></div>
+            </div>
+            <div class="slider-labels">
+              <span>00:00:00</span>
+              <span id="sliderMid">00:05:00</span>
+              <span id="sliderMax">00:10:00</span>
+            </div>
+          </div>
+
+          <div class="time-controls-row">
+            <!-- Start Box -->
+            <div class="time-box">
+              <span style="font-size:10.5px;color:var(--cyan);font-weight:600;">Start</span>
+              <input type="text" id="startTimeInput" value="00:00:00" />
+              <button data-nudge="start:-10" class="nudge">-10</button>
+              <button data-nudge="start:-1" class="nudge">-1</button>
+              <button data-nudge="start:1" class="nudge">+1</button>
+              <button data-nudge="start:10" class="nudge">+10</button>
+              <button id="btnStartFromPlayer" class="btn-xs hidden" style="color:var(--cyan);" title="Use current player timestamp">Player</button>
+            </div>
+
+            <!-- End Box -->
+            <div class="time-box">
+              <span style="font-size:10.5px;color:var(--emerald);font-weight:600;">End</span>
+              <input type="text" id="endTimeInput" value="00:10:00" />
+              <button data-nudge="end:-10" class="nudge">-10</button>
+              <button data-nudge="end:-1" class="nudge">-1</button>
+              <button data-nudge="end:1" class="nudge">+1</button>
+              <button data-nudge="end:10" class="nudge">+10</button>
+              <button id="btnEndFromPlayer" class="btn-xs hidden" style="color:var(--emerald);" title="Use current player timestamp">Player</button>
+            </div>
+
+            <!-- Queue & Keyframes -->
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+              <button id="btnQueueClip" class="btn-xs" style="color:var(--cyan);">+ Queue</button>
+              <label class="check-item" style="font-size:11px;" title="--force-keyframes-at-cuts">
+                <input type="checkbox" id="optForceKeyframes" checked /> Keyframes
+              </label>
+              <label class="check-item" style="font-size:11px;" title="--split-chapters">
+                <input type="checkbox" id="optSplitChapters" /> Split Ch.
+              </label>
+            </div>
+          </div>
+
+          <div id="queuedClipsWrap" class="queued-clips hidden"></div>
+        </div>
+      </div>
+
+      <!-- RIGHT 4 COLS: Compact Video Preview & Sync Card -->
+      <div class="card preview-card">
+        <div class="preview-stage" id="previewStage">
+          <div id="previewPlaceholder" class="preview-placeholder">
+            <svg width="28" height="28" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5" style="color:var(--border-hi);">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z" />
+              <path stroke-linecap="round" stroke-linejoin="round" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+            </svg>
+            <span>Paste a YouTube URL to preview &amp; auto-fetch duration</span>
+          </div>
+
+          <!-- Active Embed Mount -->
+          <div id="embedContainer" class="hidden" style="width:100%;height:100%;"></div>
+
+          <!-- Crisp Thumbnail Preview Card (file:// & Error 153 Fallback) -->
+          <div id="thumbCard" class="thumb-card hidden">
+            <div class="thumb-overlay"></div>
+            <div class="thumb-top">
+              <span id="thumbBadge" class="thumb-badge">Thumbnail Preview</span>
+              <span id="thumbDurPill" class="thumb-dur hidden">00:00:00</span>
+            </div>
+            <div class="thumb-bottom">
+              <div id="thumbTitle" class="thumb-title">Video Title</div>
+              <div class="thumb-meta-row">
+                <span id="thumbChannel" class="truncate">Channel</span>
+                <div class="thumb-actions">
+                  <a id="thumbYtLink" href="#" target="_blank" rel="noopener">Open YT ↗</a>
+                  <button id="btnTryEmbed" class="btn-xs">Try Embed</button>
+                  <button id="btnLocalServerInfo" class="btn-xs hidden" style="color:var(--amber);" title="Why embed is disabled on file://">?</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Local Server Hint Popover for file:// -->
+        <div id="localServerPopover" class="popover hidden">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:5px;">
+            <strong style="font-size:11px;color:var(--amber);">Opened via file://</strong>
+            <button id="btnCloseLocalServer" class="btn-xs">&times;</button>
+          </div>
+          <p style="font-size:10.5px;color:var(--text-dim);margin-bottom:6px;line-height:1.4;">
+            YouTube blocks embedded players without an HTTP Referer (Error 153). Run a local server for live preview:
+          </p>
+          <div style="display:flex;gap:5px;align-items:center;">
+            <code class="mono subcard" style="flex:1;font-size:10.5px;color:var(--cyan);">python -m http.server 8765</code>
+            <button id="btnCopyServerCmd" class="btn-xs btn-emerald">Copy</button>
+          </div>
+        </div>
+
+        <!-- Compact Action Strip -->
+        <div class="preview-controls">
+          <div class="btn-row">
+            <button id="btnPlayerSetStart" title="Set clip start to current player time">Set Start</button>
+            <button id="btnPlayerPreview" class="btn-emerald" title="Play selected clip range">Preview</button>
+            <button id="btnPlayerSetEnd" title="Set clip end to current player time">Set End</button>
+          </div>
+          <label class="check-item" style="font-size:10.5px;color:var(--text-dim);flex-shrink:0;">
+            <input type="checkbox" id="syncSeekToggle" checked /> Seek
+          </label>
+        </div>
+      </div>
+    </section>
+
+    <!-- =======================================================================
+         BOTTOM BAND: Settings Deck (5 Tabs, 3-Col Tight Grid)
+         ======================================================================= -->
+    <section class="bottom-band">
+      <nav class="tab-bar">
+        <button data-tab="format" class="tab-btn active">Video &amp; Audio</button>
+        <button data-tab="playlist" class="tab-btn">Playlist &amp; Filters</button>
+        <button data-tab="extras" class="tab-btn">Subtitles, Meta &amp; SponsorBlock</button>
+        <button data-tab="output" class="tab-btn">Output, Network &amp; Advanced</button>
+        <button data-tab="history" class="tab-btn">History <span id="historyCount" class="badge-count">0</span></button>
+      </nav>
+
+      <div class="tab-content-wrap">
+        <!-- TAB 1: VIDEO & AUDIO -->
+        <div id="tab-format" class="tab-panel">
+          <!-- Col 1: Mode & Resolution -->
+          <div class="panel-card">
+            <div class="panel-title"><span>Download Mode</span><span class="mono" style="font-size:10px;color:var(--emerald);">FFmpeg Ready</span></div>
+            <div class="field-grid">
+              <button data-dmode="video-audio" class="dmode-btn active">Video + Audio</button>
+              <button data-dmode="audio-only" class="dmode-btn">Audio Only (-x)</button>
+              <button data-dmode="video-only" class="dmode-btn">Video Only</button>
+              <button data-dmode="list-formats" class="dmode-btn">List Formats (-F)</button>
+            </div>
+            <div class="field-grid">
+              <div class="field">
+                <label>Max Resolution</label>
+                <select id="optResolution">
+                  <option value="best">Best Available</option>
+                  <option value="2160">4K (2160p)</option>
+                  <option value="1440">1440p (2K)</option>
+                  <option value="1080">1080p (FHD)</option>
+                  <option value="720">720p (HD)</option>
+                  <option value="480">480p (SD)</option>
+                  <option value="360">360p</option>
+                </select>
+              </div>
+              <div class="field">
+                <label>Max FPS</label>
+                <select id="optFps">
+                  <option value="any">Any FPS</option>
+                  <option value="60">Max 60fps</option>
+                  <option value="30">Max 30fps</option>
+                </select>
+              </div>
+            </div>
+            <div class="field">
+              <label>Custom Format Expression (-f, overrides above)</label>
+              <input type="text" id="optCustomFormat" class="mono" placeholder="e.g. bv*[height<=1080]+ba/b" />
+            </div>
+          </div>
+
+          <!-- Col 2: Video Codec & Container -->
+          <div class="panel-card">
+            <div class="panel-title"><span>Video Codec &amp; Container</span></div>
+            <div class="field-grid">
+              <div class="field">
+                <label>Video Codec</label>
+                <select id="optCodec">
+                  <option value="any">Any (Best)</option>
+                  <option value="h264">H.264 / AVC (Universal)</option>
+                  <option value="vp9">VP9</option>
+                  <option value="av1">AV1</option>
+                  <option value="hevc">HEVC (H.265)</option>
+                </select>
+              </div>
+              <div class="field">
+                <label>Merge / Remux Container</label>
+                <select id="optContainer">
+                  <option value="auto">Auto</option>
+                  <option value="mp4">MP4</option>
+                  <option value="mkv">MKV</option>
+                  <option value="webm">WebM</option>
+                </select>
+              </div>
+            </div>
+            <div class="field">
+              <label>Force Re-encode (--recode-video)</label>
+              <select id="optRecodeVideo">
+                <option value="none">Off (Fast Remux)</option>
+                <option value="mp4">Re-encode to MP4</option>
+                <option value="mkv">Re-encode to MKV</option>
+                <option value="webm">Re-encode to WebM</option>
+                <option value="mov">Re-encode to MOV</option>
+              </select>
+            </div>
+            <label class="check-item" style="margin-top:2px;">
+              <input type="checkbox" id="optKeepVideo" /> Keep intermediate video file (<code>-k</code>)
+            </label>
+          </div>
+
+          <!-- Col 3: Audio Settings -->
+          <div class="panel-card">
+            <div class="panel-title"><span>Audio Extraction &amp; Quality</span></div>
+            <div class="field-grid">
+              <div class="field">
+                <label>Audio Format (--audio-format)</label>
+                <select id="optAudioFormat">
+                  <option value="best">Best (Original)</option>
+                  <option value="mp3">MP3</option>
+                  <option value="m4a">M4A</option>
+                  <option value="opus">Opus</option>
+                  <option value="flac">FLAC (Lossless)</option>
+                  <option value="wav">WAV</option>
+                  <option value="aac">AAC</option>
+                </select>
+              </div>
+              <div class="field">
+                <label>Audio Quality (--audio-quality)</label>
+                <select id="optAudioQuality">
+                  <option value="default">Default (5)</option>
+                  <option value="0">0 (Best VBR)</option>
+                  <option value="320K">320 kbps</option>
+                  <option value="256K">256 kbps</option>
+                  <option value="192K">192 kbps</option>
+                  <option value="128K">128 kbps</option>
+                </select>
+              </div>
+            </div>
+            <div class="field">
+              <label>Audio Codec Preference</label>
+              <select id="optAudioCodec">
+                <option value="any">Any (Best)</option>
+                <option value="aac">AAC (m4a / mp4a)</option>
+                <option value="opus">Opus</option>
+                <option value="mp3">MP3</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB 2: PLAYLIST & FILTERS -->
+        <div id="tab-playlist" class="tab-panel hidden">
+          <!-- Col 1: Playlist Selection -->
+          <div class="panel-card">
+            <div class="panel-title"><span>Playlist Selection</span></div>
+            <div class="field-grid">
+              <div class="field">
+                <label>Playlist Mode</label>
+                <select id="optPlaylistMode">
+                  <option value="auto">Auto</option>
+                  <option value="no">Single Video (--no-playlist)</option>
+                  <option value="yes">Full Playlist (--yes-playlist)</option>
+                </select>
+              </div>
+              <div class="field">
+                <label>Order</label>
+                <select id="optPlaylistOrder">
+                  <option value="default">Default</option>
+                  <option value="reverse">Reverse (-I ::-1)</option>
+                  <option value="random">Random (--playlist-random)</option>
+                </select>
+              </div>
+            </div>
+            <div class="field">
+              <label>Playlist Items (-I, e.g. 1-5,8,10:)</label>
+              <input type="text" id="optPlaylistItems" class="mono" placeholder="1-5,8,10:" />
+            </div>
+            <div class="field-grid">
+              <div class="field">
+                <label>Max Downloads</label>
+                <input type="number" id="optMaxDownloads" min="1" placeholder="Unlimited" />
+              </div>
+              <div class="field">
+                <label>Download Archive</label>
+                <input type="text" id="optArchiveFile" class="mono" placeholder="archive.txt" />
+              </div>
+            </div>
+          </div>
+
+          <!-- Col 2: Date & Size Filters -->
+          <div class="panel-card">
+            <div class="panel-title"><span>Date &amp; Filesize Filters</span></div>
+            <div class="field-grid">
+              <div class="field">
+                <label>Date After (--dateafter)</label>
+                <input type="date" id="optDateAfter" />
+              </div>
+              <div class="field">
+                <label>Date Before (--datebefore)</label>
+                <input type="date" id="optDateBefore" />
+              </div>
+            </div>
+            <div class="field-grid">
+              <div class="field">
+                <label>Min Filesize (--min-filesize)</label>
+                <input type="text" id="optMinFilesize" class="mono" placeholder="e.g. 10M" />
+              </div>
+              <div class="field">
+                <label>Max Filesize (--max-filesize)</label>
+                <input type="text" id="optMaxFilesize" class="mono" placeholder="e.g. 500M" />
+              </div>
+            </div>
+          </div>
+
+          <!-- Col 3: Title Regex & Live Streams -->
+          <div class="panel-card">
+            <div class="panel-title"><span>Title Filters &amp; Live Streams</span></div>
+            <div class="field">
+              <label>Match Title Regex (--match-title)</label>
+              <input type="text" id="optMatchTitle" class="mono" placeholder="e.g. (?i)tutorial|guide" />
+            </div>
+            <div class="field">
+              <label>Reject Title Regex (--reject-title)</label>
+              <input type="text" id="optRejectTitle" class="mono" placeholder="e.g. (?i)shorts|teaser" />
+            </div>
+            <div class="check-grid" style="margin-top:2px;">
+              <label class="check-item"><input type="checkbox" id="optLiveFromStart" /> --live-from-start</label>
+              <label class="check-item"><input type="checkbox" id="optWaitForVideo" /> --wait-for-video 30</label>
+              <label class="check-item"><input type="checkbox" id="optSkipLive" /> Skip Live Streams</label>
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB 3: SUBTITLES, META & SPONSORBLOCK -->
+        <div id="tab-extras" class="tab-panel hidden">
+          <!-- Col 1: Subtitles -->
+          <div class="panel-card">
+            <div class="panel-title"><span>Subtitles</span></div>
+            <div class="field-grid">
+              <div class="field">
+                <label>Subtitle Mode</label>
+                <select id="optSubMode">
+                  <option value="none">None</option>
+                  <option value="manual">Manual (--write-subs)</option>
+                  <option value="auto">Auto (--write-auto-subs)</option>
+                  <option value="both">Both Manual + Auto</option>
+                </select>
+              </div>
+              <div class="field">
+                <label>Sub Format (--convert-subs)</label>
+                <select id="optSubFormat">
+                  <option value="best">Best (Original)</option>
+                  <option value="srt">SRT</option>
+                  <option value="vtt">VTT</option>
+                  <option value="ass">ASS</option>
+                </select>
+              </div>
+            </div>
+            <div class="field">
+              <label>Languages (--sub-langs)</label>
+              <input type="text" id="optSubLangs" class="mono" placeholder="en,es or all" />
+            </div>
+            <label class="check-item"><input type="checkbox" id="optEmbedSubs" /> Embed Subtitles (<code>--embed-subs</code>)</label>
+          </div>
+
+          <!-- Col 2: Metadata & Thumbnails -->
+          <div class="panel-card">
+            <div class="panel-title"><span>Metadata &amp; Sidecar Files</span></div>
+            <div class="check-grid" style="margin-top:4px;row-gap:9px;">
+              <label class="check-item"><input type="checkbox" id="optEmbedMeta" /> --embed-metadata</label>
+              <label class="check-item"><input type="checkbox" id="optEmbedThumb" /> --embed-thumbnail</label>
+              <label class="check-item"><input type="checkbox" id="optEmbedChapters" /> --embed-chapters</label>
+              <label class="check-item"><input type="checkbox" id="optWriteThumb" /> --write-thumbnail</label>
+              <label class="check-item"><input type="checkbox" id="optWriteDesc" /> --write-description</label>
+              <label class="check-item"><input type="checkbox" id="optWriteInfoJson" /> --write-info-json</label>
+            </div>
+          </div>
+
+          <!-- Col 3: SponsorBlock -->
+          <div class="panel-card">
+            <div class="panel-title"><span>SponsorBlock</span></div>
+            <div class="field">
+              <label>Action</label>
+              <select id="optSponsorMode">
+                <option value="off">Off</option>
+                <option value="remove">Remove Segments (--sponsorblock-remove)</option>
+                <option value="mark">Mark as Chapters (--sponsorblock-mark)</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>Categories</label>
+              <div id="sponsorCatsList" class="chips-row"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB 4: OUTPUT, NETWORK & ADVANCED -->
+        <div id="tab-output" class="tab-panel hidden">
+          <!-- Col 1: Output Path & Template -->
+          <div class="panel-card">
+            <div class="panel-title"><span>Output Path &amp; Template</span></div>
+            <div class="field">
+              <label>Output Path (-P)</label>
+              <input type="text" id="optSaveDir" class="mono" placeholder="Leave blank for current folder" />
+            </div>
+            <div class="field">
+              <label>Output Template (-o)</label>
+              <input type="text" id="optOutputTemplate" class="mono" placeholder="%(title)s [%(id)s].%(ext)s" />
+            </div>
+            <div class="chips-row">
+              <button data-token="%(title)s" class="chip-btn token-chip">%(title)s</button>
+              <button data-token="%(uploader)s" class="chip-btn token-chip">%(uploader)s</button>
+              <button data-token="%(upload_date)s" class="chip-btn token-chip">%(upload_date)s</button>
+              <button data-token="%(playlist_index)02d" class="chip-btn token-chip">%(playlist_index)s</button>
+              <button data-token="%(id)s" class="chip-btn token-chip">%(id)s</button>
+              <button data-token="%(ext)s" class="chip-btn token-chip">%(ext)s</button>
+            </div>
+            <div class="field-grid">
+              <div class="field">
+                <label>Overwrite Mode</label>
+                <select id="optOverwrite">
+                  <option value="default">Default</option>
+                  <option value="no">No Overwrites (-w)</option>
+                  <option value="force">Force Overwrite</option>
+                </select>
+              </div>
+              <div style="display:flex;flex-direction:column;justify-content:flex-end;gap:4px;">
+                <label class="check-item"><input type="checkbox" id="optWinFilenames" /> --windows-filenames</label>
+                <label class="check-item"><input type="checkbox" id="optRestrictFilenames" /> --restrict-filenames</label>
+              </div>
+            </div>
+          </div>
+
+          <!-- Col 2: Cookies & Network -->
+          <div class="panel-card">
+            <div class="panel-title"><span>Cookies &amp; Network</span></div>
+            <div class="field-grid">
+              <div class="field">
+                <label>Cookies from Browser</label>
+                <select id="optCookiesBrowser">
+                  <option value="">None</option>
+                  <option value="firefox">Firefox</option>
+                  <option value="chrome">Chrome</option>
+                  <option value="edge">Edge</option>
+                  <option value="brave">Brave</option>
+                  <option value="opera">Opera</option>
+                  <option value="safari">Safari</option>
+                </select>
+              </div>
+              <div class="field">
+                <label>Rate Limit (-r)</label>
+                <input type="text" id="optSpeedLimit" class="mono" placeholder="e.g. 5M" />
+              </div>
+            </div>
+            <div class="field-grid">
+              <div class="field">
+                <label>Fragments (-N): <span id="fragVal" class="mono" style="color:var(--cyan);">1</span></label>
+                <input type="range" id="optFragments" min="1" max="16" value="1" />
+              </div>
+              <div class="field">
+                <label>Retries (-R) / Sleep (s)</label>
+                <div style="display:flex;gap:4px;">
+                  <input type="number" id="optRetries" min="0" placeholder="10" title="Retries" />
+                  <input type="number" id="optSleep" min="0" placeholder="0" title="Sleep interval (seconds)" />
+                </div>
+              </div>
+            </div>
+            <div class="field">
+              <label>Proxy (--proxy)</label>
+              <input type="text" id="optProxy" class="mono" placeholder="http://127.0.0.1:8080" />
+            </div>
+          </div>
+
+          <!-- Col 3: Flags & Extra Args -->
+          <div class="panel-card">
+            <div class="panel-title"><span>Advanced Flags</span></div>
+            <div class="check-grid">
+              <label class="check-item"><input type="checkbox" id="optNoMtime" /> --no-mtime</label>
+              <label class="check-item"><input type="checkbox" id="optIgnoreErrors" /> --ignore-errors</label>
+              <label class="check-item"><input type="checkbox" id="optSimulate" /> --simulate (-s)</label>
+              <label class="check-item"><input type="checkbox" id="optVerbose" /> --verbose (-v)</label>
+              <label class="check-item"><input type="checkbox" id="optQuiet" /> --quiet (-q)</label>
+            </div>
+            <div class="field" style="margin-top:4px;">
+              <label>Extra Custom Flags</label>
+              <input type="text" id="optExtraArgs" class="mono" placeholder="Any extra yt-dlp flags..." />
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB 5: HISTORY -->
+        <div id="tab-history" class="tab-panel single-col hidden">
+          <div class="panel-card">
+            <div class="panel-title">
+              <span>Recently Copied Commands</span>
+              <button id="btnClearHistory" class="btn-xs btn-danger">Clear History</button>
+            </div>
+            <div id="historyList" style="display:flex;flex-direction:column;gap:6px;">
+              <span class="muted" style="text-align:center;padding:14px;">No commands copied yet.</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    (() => {
+      'use strict';
+
+      // =======================================================================
+      // 1. CONSTANTS & STATE
+      // =======================================================================
+      const isFileProtocol = window.location.protocol === 'file:';
+      const SPONSOR_CATS = ['sponsor', 'intro', 'outro', 'selfpromo', 'interaction', 'music_offtopic', 'preview', 'filler'];
+      const API_KEY_STORAGE = 'ytdlp_yt_api_key_v1';
+      const HISTORY_STORAGE = 'ytdlp_cmd_history_v2';
+
+      const state = {
+        shell: 'cmd',
+        multiUrl: false,
+        url: '',
+        multiUrls: '',
+        duration: 600,
+        // Time Range
+        enableTimeRange: false,
+        rangeMode: 'custom',
+        startSec: 0,
+        endSec: 600,
+        extraSections: [],
+        forceKeyframes: true,
+        splitChapters: false,
+        // Video & Audio
+        downloadMode: 'video-audio',
+        resolution: 'best',
+        fps: 'any',
+        customFormat: '',
+        codec: 'any',
+        container: 'auto',
+        recodeVideo: 'none',
+        keepVideo: false,
+        audioFormat: 'best',
+        audioQuality: 'default',
+        audioCodec: 'any',
+        // Playlist & Filters
+        playlistMode: 'auto',
+        playlistOrder: 'default',
+        playlistItems: '',
+        maxDownloads: '',
+        archiveFile: '',
+        dateAfter: '',
+        dateBefore: '',
+        minFilesize: '',
+        maxFilesize: '',
+        matchTitle: '',
+        rejectTitle: '',
+        liveFromStart: false,
+        waitForVideo: false,
+        skipLive: false,
+        // Subtitles, Meta & SponsorBlock
+        subMode: 'none',
+        subFormat: 'best',
+        subLangs: '',
+        embedSubs: false,
+        embedMeta: false,
+        embedThumb: false,
+        embedChapters: false,
+        writeThumb: false,
+        writeDesc: false,
+        writeInfoJson: false,
+        sponsorMode: 'off',
+        sponsorCats: ['sponsor'],
+        // Output, Network & Advanced
+        saveDir: '',
+        outputTemplate: '',
+        overwrite: 'default',
+        winFilenames: false,
+        restrictFilenames: false,
+        cookiesBrowser: '',
+        speedLimit: '',
+        fragments: 1,
+        retries: '',
+        sleep: '',
+        proxy: '',
+        noMtime: false,
+        ignoreErrors: false,
+        simulate: false,
+        verbose: false,
+        quiet: false,
+        extraArgs: '',
+      };
+
+      // Video / Player runtime state
+      let currentVideoId = null;
+      let currentMeta = { title: '', channel: '' };
+      let ytPlayer = null;
+      let ytApiReady = false;
+      let embedReadyTimeout = null;
+      let clipPreviewInterval = null;
+      let pendingEmbedId = null;
+
+      // =======================================================================
+      // 2. HELPERS
+      // =======================================================================
+      const $ = (id) => document.getElementById(id);
+
+      function showToast(msg, type = 'info') {
+        const el = document.createElement('div');
+        el.className = `toast ${type}`;
+        el.textContent = msg;
+        $('toastBox').appendChild(el);
+        setTimeout(() => {
+          el.style.opacity = '0';
+          el.style.transform = 'translateY(6px)';
+          setTimeout(() => el.remove(), 260);
+        }, 2200);
+      }
+
+      function copyText(text) {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        try { document.execCommand('copy'); } catch {}
+        document.body.removeChild(ta);
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).catch(() => {});
+        }
+      }
+
+      function formatTime(totalSec) {
+        const s = Math.max(0, Math.floor(Number(totalSec) || 0));
+        const h = Math.floor(s / 3600);
+        const m = Math.floor((s % 3600) / 60);
+        const sec = s % 60;
+        return [h, m, sec].map((v) => String(v).padStart(2, '0')).join(':');
+      }
+
+      function parseTime(str) {
+        if (!str) return 0;
+        const clean = String(str).trim();
+        if (/^\d+$/.test(clean)) return parseInt(clean, 10);
+        const parts = clean.split(':').map((p) => parseInt(p, 10));
+        if (parts.some(isNaN)) return 0;
+        if (parts.length === 3) return parts[0] * 3600 + parts[1] * 60 + parts[2];
+        if (parts.length === 2) return parts[0] * 60 + parts[1];
+        return parts[0] || 0;
+      }
+
+      function parseIso8601Duration(iso) {
+        const m = /^PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?$/.exec(iso || '');
+        if (!m) return 0;
+        return (parseInt(m[1] || 0, 10) * 3600) + (parseInt(m[2] || 0, 10) * 60) + parseInt(m[3] || 0, 10);
+      }
+
+      function escapeHtml(str) {
+        return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      }
+
+      function setStatus(text, color = '#64748b') {
+        $('statusBadge').innerHTML = `<span class="status-dot" style="background:${color};"></span><span class="truncate">${escapeHtml(text)}</span>`;
+      }
+
+      // =======================================================================
+      // 3. SHELL QUOTING & COMMAND GENERATOR
+      // =======================================================================
+      function quoteArg(val, shell, isPathWithEnv = false) {
+        let s = String(val);
+        if (shell === 'bat') {
+          if (isPathWithEnv) {
+            s = s.replace(/%(?!(USERPROFILE|TEMP|TMP|CD|HOMEDRIVE|HOMEPATH)%)/gi, '%%');
+          } else {
+            s = s.replace(/%/g, '%%');
+          }
+          return (/[\s&*><|%^()"]/.test(s) || /^https?:\/\//i.test(s)) ? `"${s.replace(/"/g, '\\"')}"` : s;
+        }
+        if (shell === 'cmd') {
+          return (/[\s&*><|%^()"]/.test(s) || /^https?:\/\//i.test(s)) ? `"${s.replace(/"/g, '\\"')}"` : s;
+        }
+        if (shell === 'ps') {
+          return (/[\s&*><|%$()'"`;]/.test(s) || /^https?:\/\//i.test(s)) ? `'${s.replace(/'/g, "''")}'` : s;
+        }
+        return (/[\s&*><|%$()'"`;?!\[\]]/.test(s) || /^https?:\/\//i.test(s)) ? `'${s.replace(/'/g, "'\\''")}'` : s;
+      }
+
+      function buildTokens() {
+        const tokens = [{ type: 'bin', raw: 'yt-dlp', explain: 'Runs the yt-dlp media downloader' }];
+        const add = (flag, val, explain, isPathWithEnv = false) => {
+          tokens.push({ type: 'flag', raw: flag, explain });
+          if (val !== null && val !== undefined && val !== '') {
+            tokens.push({ type: 'val', raw: String(val), isPathWithEnv });
+          }
+        };
+
+        if (state.downloadMode === 'list-formats') {
+          add('-F', null, 'Lists all available video & audio formats without downloading');
+        } else {
+          if (state.downloadMode === 'audio-only') {
+            add('-x', null, 'Extracts audio stream only using FFmpeg');
+            if (state.audioFormat !== 'best') add('--audio-format', state.audioFormat, `Converts audio to ${state.audioFormat.toUpperCase()}`);
+            if (state.audioQuality !== 'default') add('--audio-quality', state.audioQuality, `Sets audio quality to ${state.audioQuality}`);
+            if (state.audioCodec !== 'any') add('-S', `acodec:${state.audioCodec}`, `Prefers ${state.audioCodec.toUpperCase()} audio codec`);
+            if (state.keepVideo) add('-k', null, 'Keeps intermediate video file');
+          } else {
+            const isVideoOnly = state.downloadMode === 'video-only';
+            if (state.customFormat.trim()) {
+              add('-f', state.customFormat.trim(), 'Uses your custom format selector');
+            } else {
+              const filters = [];
+              if (state.resolution !== 'best') filters.push(`height<=${state.resolution}`);
+              if (state.fps !== 'any') filters.push(`fps<=${state.fps}`);
+              const vf = filters.length ? `[${filters.join('][')}]` : '';
+
+              if (state.codec === 'h264') {
+                const expr = isVideoOnly
+                  ? `bv*[vcodec^=avc]${vf}/bv*${vf}`
+                  : `bv*[vcodec^=avc]${vf}+ba[acodec^=mp4a]/b[ext=mp4]${vf}/bv*${vf}+ba/b`;
+                add('-f', expr, 'Selects universal H.264 video + AAC audio');
+              } else {
+                if (vf || isVideoOnly) {
+                  add('-f', isVideoOnly ? `bv*${vf}` : `bv*${vf}+ba/b${vf}`, `Selects ${isVideoOnly ? 'video-only' : 'best video+audio'} (${filters.join(', ') || 'best'})`);
+                }
+                const sortParts = [];
+                if (state.codec === 'av1') sortParts.push('vcodec:av01');
+                if (state.codec === 'vp9') sortParts.push('vcodec:vp9');
+                if (state.codec === 'hevc') sortParts.push('vcodec:h265');
+                if (state.audioCodec !== 'any' && !isVideoOnly) sortParts.push(`acodec:${state.audioCodec}`);
+                if (sortParts.length) add('-S', sortParts.join(','), `Prefers codecs: ${sortParts.join(', ')}`);
+              }
+            }
+
+            if (state.recodeVideo !== 'none') {
+              add('--recode-video', state.recodeVideo, `Re-encodes video to ${state.recodeVideo.toUpperCase()} via FFmpeg`);
+            } else if (state.container !== 'auto') {
+              add('--merge-output-format', state.container, `Remuxes/merges streams into ${state.container.toUpperCase()}`);
+            }
+            if (state.keepVideo) add('-k', null, 'Keeps intermediate video file');
+          }
+
+          // Time Range
+          if (state.enableTimeRange) {
+            let sec = '';
+            if (state.rangeMode === 'custom') sec = `*${formatTime(state.startSec)}-${formatTime(state.endSec)}`;
+            else if (state.rangeMode === 'to-end') sec = `*${formatTime(state.startSec)}-inf`;
+            else if (state.rangeMode === 'from-start') sec = `*00:00:00-${formatTime(state.endSec)}`;
+            else if (state.rangeMode === 'from-url') sec = '*from-url';
+            if (sec) add('--download-sections', sec, `Downloads specified time range (${sec})`);
+            state.extraSections.forEach((s) => add('--download-sections', s, `Queued clip section (${s})`));
+            if (state.forceKeyframes) add('--force-keyframes-at-cuts', null, 'Frame-accurate FFmpeg cuts');
+            if (state.splitChapters) add('--split-chapters', null, 'Splits output into separate chapter files');
+          }
+        }
+
+        // Playlist & Filters
+        if (state.playlistMode === 'no') add('--no-playlist', null, 'Downloads only the single video');
+        if (state.playlistMode === 'yes') add('--yes-playlist', null, 'Downloads the full playlist');
+        if (state.playlistOrder === 'reverse') add('-I', '::-1', 'Downloads playlist in reverse order');
+        else if (state.playlistItems.trim()) add('-I', state.playlistItems.trim(), `Selects playlist items (${state.playlistItems.trim()})`);
+        if (state.playlistOrder === 'random') add('--playlist-random', null, 'Downloads playlist in random order');
+        if (state.maxDownloads) add('--max-downloads', state.maxDownloads, `Stops after ${state.maxDownloads} downloads`);
+        if (state.archiveFile.trim()) add('--download-archive', state.archiveFile.trim(), `Tracks downloaded IDs in ${state.archiveFile.trim()}`);
+        if (state.dateAfter) add('--dateafter', state.dateAfter.replace(/-/g, ''), `Uploaded on/after ${state.dateAfter}`);
+        if (state.dateBefore) add('--datebefore', state.dateBefore.replace(/-/g, ''), `Uploaded on/before ${state.dateBefore}`);
+        if (state.minFilesize.trim()) add('--min-filesize', state.minFilesize.trim(), `Minimum filesize ${state.minFilesize.trim()}`);
+        if (state.maxFilesize.trim()) add('--max-filesize', state.maxFilesize.trim(), `Maximum filesize ${state.maxFilesize.trim()}`);
+        if (state.matchTitle.trim()) add('--match-title', state.matchTitle.trim(), `Matches title regex`);
+        if (state.rejectTitle.trim()) add('--reject-title', state.rejectTitle.trim(), `Rejects title regex`);
+        if (state.liveFromStart) add('--live-from-start', null, 'Downloads livestreams from the beginning');
+        if (state.waitForVideo) add('--wait-for-video', '30', 'Waits for scheduled streams (30s interval)');
+        if (state.skipLive) add('--match-filter', '!is_live', 'Skips active livestreams');
+
+        // Subtitles, Meta & SponsorBlock
+        if (state.subMode === 'manual' || state.subMode === 'both') add('--write-subs', null, 'Writes creator subtitles');
+        if (state.subMode === 'auto' || state.subMode === 'both') add('--write-auto-subs', null, 'Writes auto-generated captions');
+        if (state.subLangs.trim()) add('--sub-langs', state.subLangs.trim(), `Subtitle languages: ${state.subLangs.trim()}`);
+        if (state.subFormat !== 'best') add('--convert-subs', state.subFormat, `Converts subtitles to ${state.subFormat.toUpperCase()}`);
+        if (state.embedSubs) add('--embed-subs', null, 'Embeds subtitles into video');
+        if (state.embedMeta) add('--embed-metadata', null, 'Embeds title & metadata');
+        if (state.embedThumb) add('--embed-thumbnail', null, 'Embeds thumbnail as cover art');
+        if (state.embedChapters) add('--embed-chapters', null, 'Embeds chapter markers');
+        if (state.writeThumb) add('--write-thumbnail', null, 'Saves thumbnail image');
+        if (state.writeDesc) add('--write-description', null, 'Saves video description');
+        if (state.writeInfoJson) add('--write-info-json', null, 'Saves full info JSON');
+        if (state.sponsorMode !== 'off' && state.sponsorCats.length) {
+          const cats = state.sponsorCats.join(',');
+          add(state.sponsorMode === 'remove' ? '--sponsorblock-remove' : '--sponsorblock-mark', cats, `SponsorBlock ${state.sponsorMode}: ${cats}`);
+        }
+
+        // Output, Network & Advanced
+        if (state.saveDir.trim()) add('-P', state.saveDir.trim(), `Output directory: ${state.saveDir.trim()}`, true);
+        if (state.outputTemplate.trim()) add('-o', state.outputTemplate.trim(), 'Custom filename template');
+        if (state.overwrite === 'no') add('-w', null, 'Do not overwrite existing files');
+        if (state.overwrite === 'force') add('--force-overwrites', null, 'Force overwrite existing files');
+        if (state.winFilenames) add('--windows-filenames', null, 'Forces Windows-safe filenames');
+        if (state.restrictFilenames) add('--restrict-filenames', null, 'Restricts filenames to ASCII without spaces');
+        if (state.cookiesBrowser) add('--cookies-from-browser', state.cookiesBrowser, `Loads cookies from ${state.cookiesBrowser}`);
+        if (state.speedLimit.trim()) add('-r', state.speedLimit.trim(), `Limits download rate to ${state.speedLimit.trim()}/s`);
+        if (Number(state.fragments) > 1) add('-N', state.fragments, `Downloads ${state.fragments} concurrent fragments`);
+        if (state.retries !== '') add('-R', state.retries, `Retries up to ${state.retries} times`);
+        if (Number(state.sleep) > 0) add('--sleep-interval', state.sleep, `Sleeps ${state.sleep}s between downloads`);
+        if (state.proxy.trim()) add('--proxy', state.proxy.trim(), `Uses proxy ${state.proxy.trim()}`);
+        if (state.noMtime) add('--no-mtime', null, 'Uses current time for file modification date');
+        if (state.ignoreErrors) add('-i', null, 'Ignores download errors');
+        if (state.simulate) add('-s', null, 'Simulates without downloading');
+        if (state.verbose) add('-v', null, 'Prints verbose debug output');
+        if (state.quiet) add('-q', null, 'Suppresses console output');
+        if (state.extraArgs.trim()) tokens.push({ type: 'flag', raw: state.extraArgs.trim(), rawUnquoted: true, explain: 'Custom extra flags' });
+
+        // URLs
+        const urls = state.multiUrl
+          ? state.multiUrls.split(/\r?\n/).map((u) => u.trim()).filter(Boolean)
+          : (state.url.trim() ? [state.url.trim()] : []);
+        if (!urls.length) {
+          tokens.push({ type: 'url', raw: 'https://www.youtube.com/watch?v=VIDEO_ID', isPlaceholder: true });
+        } else {
+          urls.forEach((u) => tokens.push({ type: 'url', raw: u }));
+        }
+        return tokens;
+      }
+
+      function renderCommand() {
+        const tokens = buildTokens();
+        const plain = [];
+        const html = [];
+        const explains = [];
+
+        tokens.forEach((t) => {
+          const txt = t.rawUnquoted ? t.raw : (t.type === 'bin' || t.type === 'flag' ? t.raw : quoteArg(t.raw, state.shell, t.isPathWithEnv));
+          plain.push(txt);
+          const cls = t.type === 'bin' ? 'tok-bin' : t.type === 'flag' ? 'tok-flag' : t.type === 'val' ? 'tok-val' : 'tok-url';
+          html.push(`<span class="${cls}${t.isPlaceholder ? ' tok-dim' : ''}">${escapeHtml(txt)}</span>`);
+          if (t.explain) explains.push({ flag: t.raw, desc: t.explain });
+        });
+
+        $('commandOutput').innerHTML = html.join(' ');
+        $('commandOutput').dataset.plain = plain.join(' ');
+
+        $('explainList').innerHTML = explains.map((e) => `
+          <div class="explain-item">
+            <code class="mono" style="color:var(--emerald);flex-shrink:0;">${escapeHtml(e.flag)}</code>
+            <span style="color:var(--text-dim);">${escapeHtml(e.desc)}</span>
+          </div>
+        `).join('');
+      }
+
+      // =======================================================================
+      // 4. YOUTUBE ERROR 153 FIX + MULTI-SOURCE DURATION FETCHING
+      // =======================================================================
+      function parseYouTubeUrl(url) {
+        try {
+          const u = new URL(url.trim());
+          const host = u.hostname.replace(/^www\./, '');
+          let videoId = null;
+          if (host === 'youtu.be') videoId = u.pathname.slice(1).split('/')[0];
+          else if (host.endsWith('youtube.com')) {
+            if (u.pathname === '/watch') videoId = u.searchParams.get('v');
+            else if (u.pathname.startsWith('/shorts/')) videoId = u.pathname.split('/')[2];
+            else if (u.pathname.startsWith('/live/')) videoId = u.pathname.split('/')[2];
+            else if (u.pathname.startsWith('/embed/')) videoId = u.pathname.split('/')[2];
+          }
+          return { videoId, listId: u.searchParams.get('list'), tParam: u.searchParams.get('t') };
+        } catch {
+          return { videoId: null, listId: null, tParam: null };
+        }
+      }
+
+      function applyFetchedDuration(seconds, sourceLabel) {
+        const dur = Math.floor(Number(seconds) || 0);
+        if (dur <= 0) return;
+        state.duration = dur;
+        state.endSec = dur;
+        $('manualDurationInput').value = formatTime(dur);
+        $('thumbDurPill').textContent = formatTime(dur);
+        $('thumbDurPill').classList.remove('hidden');
+        setStatus(`Duration loaded (${formatTime(dur)}) via ${sourceLabel}`, '#34d399');
+        updateSliderUI();
+        renderCommand();
+      }
+
+      function showThumbnailCard(videoId, badgeText, isFileHint = false) {
+        clearTimeout(embedReadyTimeout);
+        $('previewPlaceholder').classList.add('hidden');
+        $('embedContainer').classList.add('hidden');
+        $('embedContainer').innerHTML = '';
+        ytPlayer = null;
+        $('btnStartFromPlayer').classList.add('hidden');
+        $('btnEndFromPlayer').classList.add('hidden');
+
+        const card = $('thumbCard');
+        card.style.backgroundImage = `url('https://i.ytimg.com/vi/${videoId}/hqdefault.jpg')`;
+        $('thumbBadge').textContent = badgeText;
+        $('thumbTitle').textContent = currentMeta.title || `YouTube Video (${videoId})`;
+        $('thumbChannel').textContent = currentMeta.channel || 'YouTube';
+        $('thumbYtLink').href = `https://www.youtube.com/watch?v=${videoId}`;
+        $('btnTryEmbed').textContent = isFileHint ? 'Try Embed' : 'Retry Embed';
+        $('btnLocalServerInfo').classList.toggle('hidden', !isFileHint);
+        card.classList.remove('hidden');
+      }
+
+      function ensureYouTubeApiLoaded() {
+        if (window.YT && window.YT.Player) { ytApiReady = true; return; }
+        if (document.getElementById('yt-iframe-api')) return;
+        const s = document.createElement('script');
+        s.id = 'yt-iframe-api';
+        s.src = 'https://www.youtube.com/iframe_api';
+        document.head.appendChild(s);
+      }
+
+      window.onYouTubeIframeAPIReady = function () {
+        ytApiReady = true;
+        if (pendingEmbedId) {
+          const vid = pendingEmbedId;
+          pendingEmbedId = null;
+          mountSafeYouTubeEmbed(vid);
+        }
+      };
+
+      function mountSafeYouTubeEmbed(videoId) {
+        clearTimeout(embedReadyTimeout);
+        $('previewPlaceholder').classList.add('hidden');
+        $('thumbCard').classList.add('hidden');
+
+        const container = $('embedContainer');
+        container.classList.remove('hidden');
+        container.innerHTML = '';
+
+        // Manually build iframe with referrerpolicy="strict-origin-when-cross-origin"
+        // BEFORE attaching YT.Player so Firefox sends Referer on initial request (fixes Error 153)
+        const iframe = document.createElement('iframe');
+        iframe.id = 'ytPlayerFrame';
+        let src = `https://www.youtube-nocookie.com/embed/${videoId}?enablejsapi=1&rel=0&modestbranding=1`;
+        if (window.location.protocol === 'http:' || window.location.protocol === 'https:') {
+          src += `&origin=${encodeURIComponent(window.location.origin)}`;
+        }
+        iframe.src = src;
+        iframe.setAttribute('referrerpolicy', 'strict-origin-when-cross-origin');
+        iframe.setAttribute('allow', 'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture');
+        iframe.setAttribute('allowfullscreen', '');
+        container.appendChild(iframe);
+
+        let becameReady = false;
+        embedReadyTimeout = setTimeout(() => {
+          if (!becameReady && currentVideoId === videoId) {
+            showThumbnailCard(videoId, 'Embed timed out / blocked — showing thumbnail', isFileProtocol);
+          }
+        }, 5000);
+
+        ensureYouTubeApiLoaded();
+        if (!ytApiReady) {
+          pendingEmbedId = videoId;
+          return;
+        }
+
+        try {
+          ytPlayer = new YT.Player('ytPlayerFrame', {
+            events: {
+              onReady: () => {
+                becameReady = true;
+                clearTimeout(embedReadyTimeout);
+                $('btnStartFromPlayer').classList.remove('hidden');
+                $('btnEndFromPlayer').classList.remove('hidden');
+                if (ytPlayer && typeof ytPlayer.getDuration === 'function') {
+                  const d = Math.floor(ytPlayer.getDuration() || 0);
+                  if (d > 0) applyFetchedDuration(d, 'YouTube Player');
+                }
+              },
+              onStateChange: () => {
+                if (ytPlayer && typeof ytPlayer.getDuration === 'function') {
+                  const d = Math.floor(ytPlayer.getDuration() || 0);
+                  if (d > 0 && state.duration !== d) applyFetchedDuration(d, 'YouTube Player');
+                }
+              },
+              onError: (e) => {
+                becameReady = true;
+                clearTimeout(embedReadyTimeout);
+                const code = e && e.data ? e.data : '153';
+                showThumbnailCard(videoId, `Embed blocked (Error ${code}) — showing thumbnail`, isFileProtocol);
+                setStatus(`Embed blocked (Error ${code}) — thumbnail preview active`, '#fbbf24');
+              }
+            }
+          });
+        } catch {
+          showThumbnailCard(videoId, 'Embed unavailable — showing thumbnail', isFileProtocol);
+        }
+      }
+
+      function fetchMultiSourceMetadata(videoId, rawUrl) {
+        currentMeta = { title: '', channel: '' };
+        $('thumbDurPill').classList.add('hidden');
+
+        // 1. noembed for Title & Channel
+        fetch(`https://noembed.com/embed?url=${encodeURIComponent(`https://www.youtube.com/watch?v=${videoId}`)}`)
+          .then((r) => r.json())
+          .then((data) => {
+            if (currentVideoId !== videoId) return;
+            if (data && data.title) {
+              currentMeta.title = data.title;
+              currentMeta.channel = data.author_name || 'YouTube';
+              $('thumbTitle').textContent = currentMeta.title;
+              $('thumbChannel').textContent = currentMeta.channel;
+            }
+          })
+          .catch(() => {});
+
+        // 2. SponsorBlock Public API (CORS-enabled) for videoDuration
+        const sbCats = encodeURIComponent('["sponsor","intro","outro","selfpromo","interaction","music_offtopic","poi_highlight","filler","chapter"]');
+        fetch(`https://sponsor.ajay.app/api/skipSegments?videoID=${encodeURIComponent(videoId)}&categories=${sbCats}`)
+          .then((r) => (r.ok ? r.json() : null))
+          .then((data) => {
+            if (currentVideoId !== videoId || !Array.isArray(data) || !data.length) return;
+            const dur = data[0] && data[0].videoDuration;
+            if (dur && dur > 0) {
+              applyFetchedDuration(dur, 'SponsorBlock API');
+            }
+          })
+          .catch(() => {});
+
+        // 3. Optional User-Provided YouTube Data API v3 Key
+        const apiKey = (localStorage.getItem(API_KEY_STORAGE) || '').trim();
+        if (apiKey) {
+          fetch(`https://www.googleapis.com/youtube/v3/videos?part=contentDetails,snippet&id=${encodeURIComponent(videoId)}&key=${encodeURIComponent(apiKey)}`)
+            .then((r) => (r.ok ? r.json() : null))
+            .then((data) => {
+              if (currentVideoId !== videoId || !data || !data.items || !data.items.length) return;
+              const item = data.items[0];
+              if (item.snippet) {
+                currentMeta.title = item.snippet.title || currentMeta.title;
+                currentMeta.channel = item.snippet.channelTitle || currentMeta.channel;
+                $('thumbTitle').textContent = currentMeta.title;
+                $('thumbChannel').textContent = currentMeta.channel;
+              }
+              if (item.contentDetails && item.contentDetails.duration) {
+                const sec = parseIso8601Duration(item.contentDetails.duration);
+                if (sec > 0) applyFetchedDuration(sec, 'YouTube API v3');
+              }
+            })
+            .catch(() => {});
+        }
+      }
+
+      function handleUrlLoad() {
+        const url = $('urlInput').value.trim();
+        state.url = url;
+        renderCommand();
+
+        if (!url) {
+          currentVideoId = null;
+          $('playlistBanner').classList.add('hidden');
+          $('urlTimeHint').classList.add('hidden');
+          $('embedContainer').classList.add('hidden');
+          $('thumbCard').classList.add('hidden');
+          $('previewPlaceholder').classList.remove('hidden');
+          setStatus('Paste a YouTube URL to auto-fetch duration, or enter Total Duration manually.');
+          return;
+        }
+
+        const { videoId, listId, tParam } = parseYouTubeUrl(url);
+        $('playlistBanner').classList.toggle('hidden', !listId);
+        if (tParam) {
+          $('urlTimeHint').textContent = `URL t=${tParam}`;
+          $('urlTimeHint').classList.remove('hidden');
+        } else {
+          $('urlTimeHint').classList.add('hidden');
+        }
+
+        if (!videoId) {
+          currentVideoId = null;
+          setStatus('Non-YouTube URL — enter Total Duration manually for slider.', '#fbbf24');
+          return;
+        }
+
+        currentVideoId = videoId;
+        setStatus('Fetching video info & duration...', '#22d3ee');
+        fetchMultiSourceMetadata(videoId, url);
+
+        if (isFileProtocol) {
+          showThumbnailCard(videoId, 'file:// mode — click ? for local server tip', true);
+          setStatus('Loaded thumbnail (file:// mode). Duration auto-queried via API or edit manually.', '#fbbf24');
+        } else {
+          mountSafeYouTubeEmbed(videoId);
+        }
+      }
+
+      // =======================================================================
+      // 5. DUAL-THUMB RANGE SLIDER
+      // =======================================================================
+      function updateSliderUI() {
+        const max = Math.max(1, state.duration);
+        state.startSec = Math.max(0, Math.min(state.startSec, max));
+        state.endSec = Math.max(state.startSec, Math.min(state.endSec, max));
+
+        const sPct = state.rangeMode === 'from-start' ? 0 : (state.startSec / max) * 100;
+        const ePct = state.rangeMode === 'to-end' ? 100 : (state.endSec / max) * 100;
+
+        const startLocked = state.rangeMode === 'from-start' || state.rangeMode === 'from-url';
+        const endLocked = state.rangeMode === 'to-end' || state.rangeMode === 'from-url';
+
+        $('thumbStart').style.left = `${sPct}%`;
+        $('thumbEnd').style.left = `${ePct}%`;
+        $('dualRange').style.left = `${sPct}%`;
+        $('dualRange').style.width = `${Math.max(0, ePct - sPct)}%`;
+        $('thumbStart').classList.toggle('locked', startLocked);
+        $('thumbEnd').classList.toggle('locked', endLocked);
+
+        const sIn = $('startTimeInput');
+        const eIn = $('endTimeInput');
+        if (document.activeElement !== sIn) sIn.value = state.rangeMode === 'from-start' ? '00:00:00' : formatTime(state.startSec);
+        if (document.activeElement !== eIn) eIn.value = state.rangeMode === 'to-end' ? 'END (inf)' : formatTime(state.endSec);
+        sIn.disabled = startLocked;
+        eIn.disabled = endLocked;
+
+        $('sliderMid').textContent = formatTime(Math.floor(max / 2));
+        $('sliderMax').textContent = formatTime(max);
+
+        const effS = state.rangeMode === 'from-start' ? 0 : state.startSec;
+        const effE = state.rangeMode === 'to-end' ? max : state.endSec;
+        $('clipLenDisplay').textContent = state.rangeMode === 'from-url' ? 'From URL' : formatTime(Math.max(0, effE - effS));
+        $('sliderWrap').style.opacity = state.rangeMode === 'from-url' ? '0.35' : '1';
+      }
+
+      function initSlider() {
+        const track = $('dualTrack');
+        let dragging = null;
+
+        const posToSec = (clientX) => {
+          const r = track.getBoundingClientRect();
+          const ratio = Math.max(0, Math.min(1, (clientX - r.left) / r.width));
+          return Math.round(ratio * state.duration);
+        };
+
+        const move = (clientX) => {
+          if (!dragging) return;
+          const sec = posToSec(clientX);
+          if (dragging === 'start') {
+            state.startSec = Math.min(sec, state.endSec);
+            if ($('syncSeekToggle').checked && ytPlayer && typeof ytPlayer.seekTo === 'function') ytPlayer.seekTo(state.startSec, true);
+          } else {
+            state.endSec = Math.max(sec, state.startSec);
+            if ($('syncSeekToggle').checked && ytPlayer && typeof ytPlayer.seekTo === 'function') ytPlayer.seekTo(state.endSec, true);
+          }
+          updateSliderUI();
+          renderCommand();
+        };
+
+        const start = (which, e) => {
+          if (which === 'start' && (state.rangeMode === 'from-start' || state.rangeMode === 'from-url')) return;
+          if (which === 'end' && (state.rangeMode === 'to-end' || state.rangeMode === 'from-url')) return;
+          e.preventDefault();
+          dragging = which;
+          (which === 'start' ? $('thumbStart') : $('thumbEnd')).classList.add('active');
+        };
+
+        $('thumbStart').addEventListener('mousedown', (e) => start('start', e));
+        $('thumbEnd').addEventListener('mousedown', (e) => start('end', e));
+        $('thumbStart').addEventListener('touchstart', (e) => start('start', e), { passive: false });
+        $('thumbEnd').addEventListener('touchstart', (e) => start('end', e), { passive: false });
+
+        window.addEventListener('mousemove', (e) => move(e.clientX));
+        window.addEventListener('touchmove', (e) => { if (dragging && e.touches[0]) move(e.touches[0].clientX); }, { passive: false });
+        const end = () => {
+          if (!dragging) return;
+          $('thumbStart').classList.remove('active');
+          $('thumbEnd').classList.remove('active');
+          dragging = null;
+        };
+        window.addEventListener('mouseup', end);
+        window.addEventListener('touchend', end);
+      }
+
+      // =======================================================================
+      // 6. UI SYNC, PRESETS & HISTORY
+      // =======================================================================
+      function renderQueuedClips() {
+        const wrap = $('queuedClipsWrap');
+        wrap.classList.toggle('hidden', state.extraSections.length === 0);
+        wrap.innerHTML = state.extraSections.map((s, i) => `
+          <span class="clip-chip">${escapeHtml(s)} <button data-rmclip="${i}">&times;</button></span>
+        `).join('');
+        wrap.querySelectorAll('[data-rmclip]').forEach((b) => {
+          b.addEventListener('click', () => {
+            state.extraSections.splice(Number(b.dataset.rmclip), 1);
+            renderQueuedClips();
+            renderCommand();
+          });
+        });
+      }
+
+      function renderSponsorCats() {
+        const wrap = $('sponsorCatsList');
+        wrap.innerHTML = SPONSOR_CATS.map((c) => {
+          const on = state.sponsorCats.includes(c);
+          return `<button data-scat="${c}" class="chip-btn ${on ? 'active' : ''}">${c}</button>`;
+        }).join('');
+        wrap.querySelectorAll('[data-scat]').forEach((b) => {
+          b.addEventListener('click', () => {
+            const c = b.dataset.scat;
+            state.sponsorCats = state.sponsorCats.includes(c)
+              ? state.sponsorCats.filter((x) => x !== c)
+              : [...state.sponsorCats, c];
+            renderSponsorCats();
+            renderCommand();
+          });
+        });
+      }
+
+      function syncUIFromState() {
+        $('enableTimeRange').checked = state.enableTimeRange;
+        $('timeRangeBody').classList.toggle('disabled', !state.enableTimeRange);
+        document.querySelectorAll('.rmode-btn').forEach((b) => b.classList.toggle('active', b.dataset.rmode === state.rangeMode));
+        $('optForceKeyframes').checked = state.forceKeyframes;
+        $('optSplitChapters').checked = state.splitChapters;
+        renderQueuedClips();
+        updateSliderUI();
+
+        document.querySelectorAll('.dmode-btn').forEach((b) => b.classList.toggle('active', b.dataset.dmode === state.downloadMode));
+        $('optResolution').value = state.resolution;
+        $('optFps').value = state.fps;
+        $('optCustomFormat').value = state.customFormat;
+        $('optCodec').value = state.codec;
+        $('optContainer').value = state.container;
+        $('optRecodeVideo').value = state.recodeVideo;
+        $('optKeepVideo').checked = state.keepVideo;
+        $('optAudioFormat').value = state.audioFormat;
+        $('optAudioQuality').value = state.audioQuality;
+        $('optAudioCodec').value = state.audioCodec;
+
+        $('optPlaylistMode').value = state.playlistMode;
+        $('optPlaylistOrder').value = state.playlistOrder;
+        $('optPlaylistItems').value = state.playlistItems;
+        $('optMaxDownloads').value = state.maxDownloads;
+        $('optArchiveFile').value = state.archiveFile;
+        $('optDateAfter').value = state.dateAfter;
+        $('optDateBefore').value = state.dateBefore;
+        $('optMinFilesize').value = state.minFilesize;
+        $('optMaxFilesize').value = state.maxFilesize;
+        $('optMatchTitle').value = state.matchTitle;
+        $('optRejectTitle').value = state.rejectTitle;
+        $('optLiveFromStart').checked = state.liveFromStart;
+        $('optWaitForVideo').checked = state.waitForVideo;
+        $('optSkipLive').checked = state.skipLive;
+
+        $('optSubMode').value = state.subMode;
+        $('optSubFormat').value = state.subFormat;
+        $('optSubLangs').value = state.subLangs;
+        $('optEmbedSubs').checked = state.embedSubs;
+        $('optEmbedMeta').checked = state.embedMeta;
+        $('optEmbedThumb').checked = state.embedThumb;
+        $('optEmbedChapters').checked = state.embedChapters;
+        $('optWriteThumb').checked = state.writeThumb;
+        $('optWriteDesc').checked = state.writeDesc;
+        $('optWriteInfoJson').checked = state.writeInfoJson;
+        $('optSponsorMode').value = state.sponsorMode;
+        renderSponsorCats();
+
+        $('optSaveDir').value = state.saveDir;
+        $('optOutputTemplate').value = state.outputTemplate;
+        $('optOverwrite').value = state.overwrite;
+        $('optWinFilenames').checked = state.winFilenames;
+        $('optRestrictFilenames').checked = state.restrictFilenames;
+        $('optCookiesBrowser').value = state.cookiesBrowser;
+        $('optSpeedLimit').value = state.speedLimit;
+        $('optFragments').value = state.fragments;
+        $('fragVal').textContent = state.fragments;
+        $('optRetries').value = state.retries;
+        $('optSleep').value = state.sleep;
+        $('optProxy').value = state.proxy;
+        $('optNoMtime').checked = state.noMtime;
+        $('optIgnoreErrors').checked = state.ignoreErrors;
+        $('optSimulate').checked = state.simulate;
+        $('optVerbose').checked = state.verbose;
+        $('optQuiet').checked = state.quiet;
+        $('optExtraArgs').value = state.extraArgs;
+      }
+
+      function applyPreset(name) {
+        if (name === 'best') {
+          Object.assign(state, { downloadMode: 'video-audio', resolution: 'best', codec: 'any', container: 'auto', recodeVideo: 'none', enableTimeRange: false });
+        } else if (name === 'mp4') {
+          Object.assign(state, { downloadMode: 'video-audio', resolution: '1080', codec: 'h264', container: 'mp4', recodeVideo: 'none' });
+        } else if (name === 'mp3') {
+          Object.assign(state, { downloadMode: 'audio-only', audioFormat: 'mp3', audioQuality: '0', embedMeta: true, embedThumb: true });
+        } else if (name === 'clip') {
+          Object.assign(state, { downloadMode: 'video-audio', enableTimeRange: true, rangeMode: 'custom', forceKeyframes: true });
+          if (state.endSec === state.duration && state.duration > 60) { state.startSec = 0; state.endSec = 60; }
+        } else if (name === 'playlist') {
+          Object.assign(state, { downloadMode: 'video-audio', playlistMode: 'yes', outputTemplate: '%(playlist_title)s/%(playlist_index)02d - %(title)s.%(ext)s', archiveFile: 'archive.txt', ignoreErrors: true });
+        } else if (name === '4k') {
+          Object.assign(state, { downloadMode: 'video-audio', resolution: '2160', codec: 'any', container: 'mkv', recodeVideo: 'none' });
+        } else if (name === 'formats') {
+          state.downloadMode = 'list-formats';
+        }
+        syncUIFromState();
+        renderCommand();
+        showToast(`Preset applied: ${name.toUpperCase()}`, 'success');
+      }
+
+      function getHistory() {
+        try { return JSON.parse(localStorage.getItem(HISTORY_STORAGE) || '[]'); } catch { return []; }
+      }
+      function saveHistory(cmd) {
+        if (!cmd) return;
+        let h = getHistory().filter((x) => x.cmd !== cmd);
+        h.unshift({ cmd, ts: new Date().toLocaleTimeString() });
+        try { localStorage.setItem(HISTORY_STORAGE, JSON.stringify(h.slice(0, 12))); } catch {}
+        renderHistory();
+      }
+      function renderHistory() {
+        const h = getHistory();
+        $('historyCount').textContent = h.length;
+        const list = $('historyList');
+        if (!h.length) {
+          list.innerHTML = '<span class="muted" style="text-align:center;padding:14px;">No commands copied yet.</span>';
+          return;
+        }
+        list.innerHTML = h.map((item, i) => `
+          <div class="subcard" style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+            <div style="min-width:0;flex:1;">
+              <div class="mono truncate" style="color:var(--cyan);font-size:11.5px;">${escapeHtml(item.cmd)}</div>
+              <div style="font-size:10px;color:var(--text-muted);">${escapeHtml(item.ts)}</div>
+            </div>
+            <div style="display:flex;gap:4px;flex-shrink:0;">
+              <button data-hcopy="${i}" class="btn-xs">Copy</button>
+              <button data-hdel="${i}" class="btn-xs btn-danger">&times;</button>
+            </div>
+          </div>
+        `).join('');
+        list.querySelectorAll('[data-hcopy]').forEach((b) => b.addEventListener('click', () => {
+          copyText(h[Number(b.dataset.hcopy)].cmd);
+          showToast('Copied from history!', 'success');
+        }));
+        list.querySelectorAll('[data-hdel]').forEach((b) => b.addEventListener('click', () => {
+          h.splice(Number(b.dataset.hdel), 1);
+          try { localStorage.setItem(HISTORY_STORAGE, JSON.stringify(h)); } catch {}
+          renderHistory();
+        }));
+      }
+
+      // =======================================================================
+      // 7. EVENT BINDING
+      // =======================================================================
+      function bindEvents() {
+        // Shell switcher
+        document.querySelectorAll('.shell-btn').forEach((b) => b.addEventListener('click', () => {
+          state.shell = b.dataset.shell;
+          document.querySelectorAll('.shell-btn').forEach((x) => x.classList.toggle('active', x.dataset.shell === state.shell));
+          renderCommand();
+        }));
+
+        // Explain floating popover
+        $('btnExplain').addEventListener('click', () => $('explainPopover').classList.toggle('hidden'));
+        $('btnCloseExplain').addEventListener('click', () => $('explainPopover').classList.add('hidden'));
+
+        // Copy & Download .bat
+        $('btnCopyCmd').addEventListener('click', () => {
+          const cmd = $('commandOutput').dataset.plain || '';
+          copyText(cmd);
+          saveHistory(cmd);
+          showToast('Command copied to clipboard!', 'success');
+        });
+        $('btnDownloadBat').addEventListener('click', () => {
+          const prev = state.shell;
+          state.shell = 'bat';
+          const batCmd = buildTokens().map((t) =>
+            t.rawUnquoted ? t.raw : (t.type === 'bin' || t.type === 'flag' ? t.raw : quoteArg(t.raw, 'bat', t.isPathWithEnv))
+          ).join(' ');
+          state.shell = prev;
+          const blob = new Blob([`@echo off\r\nchcp 65001 >nul\r\n${batCmd}\r\necho.\r\npause\r\n`], { type: 'application/x-bat' });
+          const a = document.createElement('a');
+          a.href = URL.createObjectURL(blob);
+          a.download = 'yt-dlp-download.bat';
+          a.click();
+          URL.revokeObjectURL(a.href);
+          showToast('Downloaded yt-dlp-download.bat', 'success');
+        });
+
+        // Presets & Reset
+        document.querySelectorAll('.preset-btn').forEach((b) => b.addEventListener('click', () => applyPreset(b.dataset.preset)));
+        $('btnResetAll').addEventListener('click', () => {
+          Object.assign(state, {
+            enableTimeRange: false, rangeMode: 'custom', startSec: 0, endSec: state.duration, extraSections: [],
+            forceKeyframes: true, splitChapters: false, downloadMode: 'video-audio', resolution: 'best', fps: 'any',
+            customFormat: '', codec: 'any', container: 'auto', recodeVideo: 'none', keepVideo: false,
+            audioFormat: 'best', audioQuality: 'default', audioCodec: 'any', playlistMode: 'auto', playlistOrder: 'default',
+            playlistItems: '', maxDownloads: '', archiveFile: '', dateAfter: '', dateBefore: '', minFilesize: '',
+            maxFilesize: '', matchTitle: '', rejectTitle: '', liveFromStart: false, waitForVideo: false, skipLive: false,
+            subMode: 'none', subFormat: 'best', subLangs: '', embedSubs: false, embedMeta: false, embedThumb: false,
+            embedChapters: false, writeThumb: false, writeDesc: false, writeInfoJson: false, sponsorMode: 'off',
+            sponsorCats: ['sponsor'], saveDir: '', outputTemplate: '', overwrite: 'default', winFilenames: false,
+            restrictFilenames: false, cookiesBrowser: '', speedLimit: '', fragments: 1, retries: '', sleep: '',
+            proxy: '', noMtime: false, ignoreErrors: false, simulate: false, verbose: false, quiet: false, extraArgs: ''
+          });
+          syncUIFromState();
+          renderCommand();
+          showToast('Reset all settings');
+        });
+
+        // Tabs
+        document.querySelectorAll('.tab-btn').forEach((b) => b.addEventListener('click', () => {
+          const t = b.dataset.tab;
+          document.querySelectorAll('.tab-btn').forEach((x) => x.classList.toggle('active', x.dataset.tab === t));
+          document.querySelectorAll('.tab-panel').forEach((p) => p.classList.toggle('hidden', p.id !== `tab-${t}`));
+        }));
+
+        // URL & Batch
+        $('multiUrlToggle').addEventListener('change', (e) => {
+          state.multiUrl = e.target.checked;
+          $('singleUrlWrap').classList.toggle('hidden', state.multiUrl);
+          $('multiUrlWrap').classList.toggle('hidden', !state.multiUrl);
+          renderCommand();
+        });
+        $('urlInput').addEventListener('input', handleUrlLoad);
+        $('btnLoadInfo').addEventListener('click', handleUrlLoad);
+        $('multiUrlInput').addEventListener('input', (e) => { state.multiUrls = e.target.value; renderCommand(); });
+
+        // API Key Popover
+        $('btnApiKey').addEventListener('click', () => {
+          $('ytApiKeyInput').value = localStorage.getItem(API_KEY_STORAGE) || '';
+          $('apiKeyPopover').classList.toggle('hidden');
+        });
+        $('btnCloseApiKey').addEventListener('click', () => $('apiKeyPopover').classList.add('hidden'));
+        $('btnSaveApiKey').addEventListener('click', () => {
+          try { localStorage.setItem(API_KEY_STORAGE, $('ytApiKeyInput').value.trim()); } catch {}
+          $('apiKeyPopover').classList.add('hidden');
+          showToast('YouTube API key saved locally', 'success');
+          if (currentVideoId) handleUrlLoad();
+        });
+
+        // Local Server Popover & Try Embed
+        $('btnLocalServerInfo').addEventListener('click', () => $('localServerPopover').classList.toggle('hidden'));
+        $('btnCloseLocalServer').addEventListener('click', () => $('localServerPopover').classList.add('hidden'));
+        $('btnCopyServerCmd').addEventListener('click', () => {
+          copyText('python -m http.server 8765');
+          showToast('Copied local server command!', 'success');
+        });
+        $('btnTryEmbed').addEventListener('click', () => {
+          if (currentVideoId) mountSafeYouTubeEmbed(currentVideoId);
+        });
+
+        // Playlist Banner
+        $('btnBannerSingle').addEventListener('click', () => { state.playlistMode = 'no'; syncUIFromState(); renderCommand(); });
+        $('btnBannerPlaylist').addEventListener('click', () => { state.playlistMode = 'yes'; syncUIFromState(); renderCommand(); });
+
+        // Time Range Controls
+        $('enableTimeRange').addEventListener('change', (e) => { state.enableTimeRange = e.target.checked; syncUIFromState(); renderCommand(); });
+        document.querySelectorAll('.rmode-btn').forEach((b) => b.addEventListener('click', () => { state.rangeMode = b.dataset.rmode; syncUIFromState(); renderCommand(); }));
+        $('manualDurationInput').addEventListener('change', (e) => {
+          const sec = Math.max(1, parseTime(e.target.value));
+          state.duration = sec;
+          if (state.endSec > sec || state.endSec === 0) state.endSec = sec;
+          e.target.value = formatTime(sec);
+          updateSliderUI();
+          renderCommand();
+        });
+        $('btnCopyDurCmd').addEventListener('click', () => {
+          const u = state.url.trim() || 'https://www.youtube.com/watch?v=VIDEO_ID';
+          copyText(`yt-dlp --print duration_string "${u}"`);
+          showToast('Copied duration query command!', 'success');
+        });
+        $('startTimeInput').addEventListener('change', (e) => { state.startSec = Math.max(0, Math.min(parseTime(e.target.value), state.endSec)); updateSliderUI(); renderCommand(); });
+        $('endTimeInput').addEventListener('change', (e) => { state.endSec = Math.max(state.startSec, Math.min(parseTime(e.target.value), state.duration)); updateSliderUI(); renderCommand(); });
+
+        document.querySelectorAll('.nudge').forEach((b) => b.addEventListener('click', () => {
+          const [which, dStr] = b.dataset.nudge.split(':');
+          const d = parseInt(dStr, 10);
+          if (which === 'start' && state.rangeMode !== 'from-start' && state.rangeMode !== 'from-url') {
+            state.startSec = Math.max(0, Math.min(state.startSec + d, state.endSec));
+          } else if (which === 'end' && state.rangeMode !== 'to-end' && state.rangeMode !== 'from-url') {
+            state.endSec = Math.max(state.startSec, Math.min(state.endSec + d, state.duration));
+          }
+          updateSliderUI();
+          renderCommand();
+        }));
+
+        const setFromPlayer = (which) => {
+          if (!ytPlayer || typeof ytPlayer.getCurrentTime !== 'function') {
+            showToast('Live player not active — drag slider or type timestamp', 'warn');
+            return;
+          }
+          state.enableTimeRange = true;
+          const t = Math.floor(ytPlayer.getCurrentTime());
+          if (which === 'start') state.startSec = Math.min(t, state.endSec);
+          else state.endSec = Math.max(t, state.startSec);
+          syncUIFromState();
+          renderCommand();
+          showToast(`${which === 'start' ? 'Start' : 'End'} set to ${formatTime(t)}`, 'success');
+        };
+        $('btnStartFromPlayer').addEventListener('click', () => setFromPlayer('start'));
+        $('btnEndFromPlayer').addEventListener('click', () => setFromPlayer('end'));
+        $('btnPlayerSetStart').addEventListener('click', () => setFromPlayer('start'));
+        $('btnPlayerSetEnd').addEventListener('click', () => setFromPlayer('end'));
+
+        $('btnPlayerPreview').addEventListener('click', () => {
+          if (!ytPlayer || typeof ytPlayer.seekTo !== 'function') {
+            showToast('Live player not active (thumbnail mode)', 'warn');
+            return;
+          }
+          clearInterval(clipPreviewInterval);
+          const s = state.rangeMode === 'from-start' ? 0 : state.startSec;
+          const e = state.rangeMode === 'to-end' ? state.duration : state.endSec;
+          ytPlayer.seekTo(s, true);
+          ytPlayer.playVideo();
+          clipPreviewInterval = setInterval(() => {
+            if (!ytPlayer || typeof ytPlayer.getCurrentTime !== 'function') return clearInterval(clipPreviewInterval);
+            if (ytPlayer.getCurrentTime() >= e) { ytPlayer.pauseVideo(); clearInterval(clipPreviewInterval); }
+          }, 250);
+        });
+
+        $('btnQueueClip').addEventListener('click', () => {
+          const sec = state.rangeMode === 'to-end' ? `*${formatTime(state.startSec)}-inf`
+            : state.rangeMode === 'from-start' ? `*00:00:00-${formatTime(state.endSec)}`
+            : `*${formatTime(state.startSec)}-${formatTime(state.endSec)}`;
+          state.extraSections.push(sec);
+          renderQueuedClips();
+          renderCommand();
+        });
+
+        // Generic binding helper for simple inputs/selects/checkboxes
+        const bind = (id, key, evt = 'change', isCheck = false) => {
+          $(id).addEventListener(evt, (e) => {
+            state[key] = isCheck ? e.target.checked : e.target.value;
+            renderCommand();
+          });
+        };
+
+        bind('optForceKeyframes', 'forceKeyframes', 'change', true);
+        bind('optSplitChapters', 'splitChapters', 'change', true);
+
+        document.querySelectorAll('.dmode-btn').forEach((b) => b.addEventListener('click', () => {
+          state.downloadMode = b.dataset.dmode;
+          syncUIFromState();
+          renderCommand();
+        }));
+        bind('optResolution', 'resolution');
+        bind('optFps', 'fps');
+        bind('optCustomFormat', 'customFormat', 'input');
+        bind('optCodec', 'codec');
+        bind('optContainer', 'container');
+        bind('optRecodeVideo', 'recodeVideo');
+        bind('optKeepVideo', 'keepVideo', 'change', true);
+        bind('optAudioFormat', 'audioFormat');
+        bind('optAudioQuality', 'audioQuality');
+        bind('optAudioCodec', 'audioCodec');
+
+        bind('optPlaylistMode', 'playlistMode');
+        bind('optPlaylistOrder', 'playlistOrder');
+        bind('optPlaylistItems', 'playlistItems', 'input');
+        bind('optMaxDownloads', 'maxDownloads', 'input');
+        bind('optArchiveFile', 'archiveFile', 'input');
+        bind('optDateAfter', 'dateAfter');
+        bind('optDateBefore', 'dateBefore');
+        bind('optMinFilesize', 'minFilesize', 'input');
+        bind('optMaxFilesize', 'maxFilesize', 'input');
+        bind('optMatchTitle', 'matchTitle', 'input');
+        bind('optRejectTitle', 'rejectTitle', 'input');
+        bind('optLiveFromStart', 'liveFromStart', 'change', true);
+        bind('optWaitForVideo', 'waitForVideo', 'change', true);
+        bind('optSkipLive', 'skipLive', 'change', true);
+
+        bind('optSubMode', 'subMode');
+        bind('optSubFormat', 'subFormat');
+        bind('optSubLangs', 'subLangs', 'input');
+        bind('optEmbedSubs', 'embedSubs', 'change', true);
+        bind('optEmbedMeta', 'embedMeta', 'change', true);
+        bind('optEmbedThumb', 'embedThumb', 'change', true);
+        bind('optEmbedChapters', 'embedChapters', 'change', true);
+        bind('optWriteThumb', 'writeThumb', 'change', true);
+        bind('optWriteDesc', 'writeDesc', 'change', true);
+        bind('optWriteInfoJson', 'writeInfoJson', 'change', true);
+        bind('optSponsorMode', 'sponsorMode');
+
+        bind('optSaveDir', 'saveDir', 'input');
+        bind('optOutputTemplate', 'outputTemplate', 'input');
+        document.querySelectorAll('.token-chip').forEach((b) => b.addEventListener('click', () => {
+          state.outputTemplate += b.dataset.token;
+          $('optOutputTemplate').value = state.outputTemplate;
+          renderCommand();
+        }));
+        bind('optOverwrite', 'overwrite');
+        bind('optWinFilenames', 'winFilenames', 'change', true);
+        bind('optRestrictFilenames', 'restrictFilenames', 'change', true);
+        bind('optCookiesBrowser', 'cookiesBrowser');
+        bind('optSpeedLimit', 'speedLimit', 'input');
+        $('optFragments').addEventListener('input', (e) => {
+          state.fragments = Number(e.target.value);
+          $('fragVal').textContent = state.fragments;
+          renderCommand();
+        });
+        bind('optRetries', 'retries', 'input');
+        bind('optSleep', 'sleep', 'input');
+        bind('optProxy', 'proxy', 'input');
+        bind('optNoMtime', 'noMtime', 'change', true);
+        bind('optIgnoreErrors', 'ignoreErrors', 'change', true);
+        bind('optSimulate', 'simulate', 'change', true);
+        bind('optVerbose', 'verbose', 'change', true);
+        bind('optQuiet', 'quiet', 'change', true);
+        bind('optExtraArgs', 'extraArgs', 'input');
+
+        $('btnClearHistory').addEventListener('click', () => {
+          try { localStorage.removeItem(HISTORY_STORAGE); } catch {}
+          renderHistory();
+          showToast('History cleared');
+        });
+      }
+
+      // =======================================================================
+      // 8. INIT
+      // =======================================================================
+      initSlider();
+      bindEvents();
+      syncUIFromState();
+      renderHistory();
+      renderCommand();
+    })();
+  </script>
+</body>
+</html>
