@@ -130,12 +130,12 @@
     }
     textarea { height: auto; padding: 5px 8px; resize: none; }
     input:focus, select:focus, textarea:focus { border-color: var(--cyan); }
-    input:disabled { opacity: 0.45; cursor: not-allowed; }
+    input:disabled, select:disabled { opacity: 0.45; cursor: not-allowed; }
     input[type="checkbox"] { accent-color: var(--cyan); width: 13px; height: 13px; cursor: pointer; }
     input[type="range"] { accent-color: var(--cyan); cursor: pointer; }
 
     /* =========================================================================
-       TOP HEADER (~92px)
+       TOP HEADER
        ========================================================================= */
     .top-header {
       flex-shrink: 0;
@@ -314,7 +314,7 @@
     }
 
     /* =========================================================================
-       MIDDLE BAND (~245px - 265px, 12-Col Grid)
+       MIDDLE BAND (12-Col Grid)
        ========================================================================= */
     .mid-band {
       flex-shrink: 0;
@@ -651,7 +651,7 @@
     .preview-controls .btn-row button { flex: 1; padding: 4px 6px; font-size: 11px; }
 
     /* =========================================================================
-       BOTTOM BAND (flex: 1; min-height: 0; Settings Deck)
+       BOTTOM BAND (Settings Deck)
        ========================================================================= */
     .bottom-band {
       flex: 1;
@@ -759,6 +759,18 @@
     }
     .chip-btn.active { background: var(--cyan-bg); border-color: var(--cyan-bd); color: var(--cyan); }
 
+    /* History Row */
+    .history-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      background: var(--bg-0);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 6px 8px;
+    }
+
     /* Toast */
     #toastBox {
       position: fixed;
@@ -835,7 +847,7 @@
       <!-- Live Syntax-Highlighted Command Bar -->
       <div id="commandOutput" class="cmd-bar" title="Click Copy to copy this command"></div>
 
-      <!-- Floating Explain Popover (Does NOT push page height) -->
+      <!-- Floating Explain Popover -->
       <div id="explainPopover" class="popover hidden">
         <div style="display:flex;align-items:center;justify-content:space-between;">
           <strong style="color:#fff;font-size:12.5px;">Active Flag Breakdown</strong>
@@ -1531,6 +1543,7 @@
       let currentMeta = { title: '', channel: '' };
       let ytPlayer = null;
       let ytApiReady = false;
+      let ytScriptLoading = false;
       let embedReadyTimeout = null;
       let clipPreviewInterval = null;
       let pendingEmbedId = null;
@@ -1559,7 +1572,7 @@
         ta.style.opacity = '0';
         document.body.appendChild(ta);
         ta.select();
-        try { document.execCommand('copy'); } catch {}
+        try { document.execCommand('copy'); } catch (e) {}
         document.body.removeChild(ta);
         if (navigator.clipboard && navigator.clipboard.writeText) {
           navigator.clipboard.writeText(text).catch(() => {});
@@ -1599,6 +1612,51 @@
         $('statusBadge').innerHTML = `<span class="status-dot" style="background:${color};"></span><span class="truncate">${escapeHtml(text)}</span>`;
       }
 
+      function parseUrlTimestamp(tParam) {
+        if (!tParam) return 0;
+        if (/^\d+$/.test(tParam)) return parseInt(tParam, 10);
+        let total = 0;
+        const h = /(\d+)h/i.exec(tParam);
+        const m = /(\d+)m/i.exec(tParam);
+        const s = /(\d+)s/i.exec(tParam);
+        if (h) total += parseInt(h[1], 10) * 3600;
+        if (m) total += parseInt(m[1], 10) * 60;
+        if (s) total += parseInt(s[1], 10);
+        return total;
+      }
+
+      function parseYouTubeUrl(raw) {
+        const result = { videoId: null, listId: null, startSec: 0 };
+        if (!raw) return result;
+        const str = raw.trim();
+        try {
+          const u = new URL(/^https?:\/\//i.test(str) ? str : 'https://' + str);
+          const host = u.hostname.replace(/^www\./, '').toLowerCase();
+          if (u.searchParams.get('list')) result.listId = u.searchParams.get('list');
+          const tVal = u.searchParams.get('t') || u.searchParams.get('start');
+          if (tVal) result.startSec = parseUrlTimestamp(tVal);
+
+          if (host === 'youtu.be') {
+            const id = u.pathname.replace(/^\/+/, '').split('/')[0];
+            if (/^[\w-]{11}$/.test(id)) result.videoId = id;
+          } else if (host.endsWith('youtube.com') || host.endsWith('youtube-nocookie.com')) {
+            const v = u.searchParams.get('v');
+            if (v && /^[\w-]{11}$/.test(v)) {
+              result.videoId = v;
+            } else {
+              const segs = u.pathname.split('/').filter(Boolean);
+              if (segs.length >= 2 && ['shorts', 'embed', 'live', 'v'].includes(segs[0]) && /^[\w-]{11}$/.test(segs[1])) {
+                result.videoId = segs[1];
+              }
+            }
+          }
+        } catch (e) {
+          const m = /(?:v=|youtu\.be\/|shorts\/|embed\/|live\/)([\w-]{11})/.exec(str);
+          if (m) result.videoId = m[1];
+        }
+        return result;
+      }
+
       // =======================================================================
       // 3. SHELL QUOTING & COMMAND GENERATOR
       // =======================================================================
@@ -1624,7 +1682,13 @@
       function buildTokens() {
         const tokens = [{ type: 'bin', raw: 'yt-dlp', explain: 'Runs the yt-dlp media downloader' }];
         const add = (flag, val, explain, isPathWithEnv = false, reencodes = false) => {
-          tokens.push({ type: 'flag', raw: flag, explain, reencodes, valSummary: val !== null && val !== undefined && val !== '' ? `${flag} ${val}` : flag });
+          tokens.push({
+            type: 'flag',
+            raw: flag,
+            explain,
+            reencodes,
+            valSummary: val !== null && val !== undefined && val !== '' ? `${flag} ${val}` : flag,
+          });
           if (val !== null && val !== undefined && val !== '') {
             tokens.push({ type: 'val', raw: String(val), isPathWithEnv });
           }
@@ -1705,8 +1769,8 @@
         if (state.dateBefore) add('--datebefore', state.dateBefore.replace(/-/g, ''), `Uploaded on/before ${state.dateBefore}`);
         if (state.minFilesize.trim()) add('--min-filesize', state.minFilesize.trim(), `Minimum filesize ${state.minFilesize.trim()}`);
         if (state.maxFilesize.trim()) add('--max-filesize', state.maxFilesize.trim(), `Maximum filesize ${state.maxFilesize.trim()}`);
-        if (state.matchTitle.trim()) add('--match-title', state.matchTitle.trim(), `Matches title regex`);
-        if (state.rejectTitle.trim()) add('--reject-title', state.rejectTitle.trim(), `Rejects title regex`);
+        if (state.matchTitle.trim()) add('--match-title', state.matchTitle.trim(), 'Matches title regex');
+        if (state.rejectTitle.trim()) add('--reject-title', state.rejectTitle.trim(), 'Rejects title regex');
         if (state.liveFromStart) add('--live-from-start', null, 'Downloads livestreams from the beginning');
         if (state.waitForVideo) add('--wait-for-video', '30', 'Waits for scheduled streams (30s interval)');
         if (state.skipLive) add('--match-filter', '!is_live', 'Skips active livestreams');
@@ -1805,21 +1869,1022 @@
           </div>
         `).join('');
       }
-// ... existing code ... -->
+
+      // =======================================================================
+      // 4. TIME RANGE & DUAL-THUMB SLIDER
+      // =======================================================================
+      function setDuration(sec, sourceLabel = '') {
+        const clean = Math.max(1, Math.floor(Number(sec) || 600));
+        const wasAtFullEnd = state.endSec >= state.duration - 1;
+        state.duration = clean;
+        if (wasAtFullEnd || state.endSec > clean) state.endSec = clean;
+        if (state.startSec >= state.endSec) state.startSec = Math.max(0, state.endSec - 1);
+
+        $('manualDurationInput').value = formatTime(clean);
+        $('sliderMid').textContent = formatTime(Math.floor(clean / 2));
+        $('sliderMax').textContent = formatTime(clean);
+        if (currentVideoId) {
+          $('thumbDurPill').textContent = formatTime(clean);
+          $('thumbDurPill').classList.remove('hidden');
+        }
+        if (sourceLabel) {
+          setStatus(`Loaded duration ${formatTime(clean)} (${sourceLabel})`, '#34d399');
+        }
+        renderSlider();
+        renderCommand();
+      }
+
+      function renderSlider() {
+        const dur = Math.max(1, state.duration);
+        const startLocked = state.rangeMode === 'from-start' || state.rangeMode === 'from-url';
+        const endLocked = state.rangeMode === 'to-end' || state.rangeMode === 'from-url';
+
+        const effStart = startLocked ? 0 : Math.max(0, Math.min(state.startSec, dur));
+        const effEnd = endLocked ? dur : Math.max(effStart, Math.min(state.endSec, dur));
+
+        const pStart = (effStart / dur) * 100;
+        const pEnd = (effEnd / dur) * 100;
+
+        $('dualRange').style.left = `${pStart}%`;
+        $('dualRange').style.width = `${Math.max(0, pEnd - pStart)}%`;
+        $('thumbStart').style.left = `${pStart}%`;
+        $('thumbEnd').style.left = `${pEnd}%`;
+        $('thumbStart').classList.toggle('locked', startLocked);
+        $('thumbEnd').classList.toggle('locked', endLocked);
+
+        $('startTimeInput').value = state.rangeMode === 'from-start' ? '00:00:00' : formatTime(state.startSec);
+        $('startTimeInput').disabled = startLocked;
+        $('endTimeInput').value = state.rangeMode === 'to-end' ? 'inf' : formatTime(state.endSec);
+        $('endTimeInput').disabled = endLocked;
+
+        if (state.rangeMode === 'from-url') {
+          $('clipLenDisplay').textContent = 'From URL';
+        } else if (state.rangeMode === 'to-end') {
+          $('clipLenDisplay').textContent = `${formatTime(Math.max(0, dur - state.startSec))} (to end)`;
+        } else {
+          $('clipLenDisplay').textContent = formatTime(Math.max(0, effEnd - effStart));
+        }
+
+        $('timeRangeBody').classList.toggle('disabled', !state.enableTimeRange);
+        $('sliderWrap').classList.toggle('hidden', state.rangeMode === 'from-url');
+      }
+
+      function renderQueuedClips() {
+        const wrap = $('queuedClipsWrap');
+        if (!state.extraSections.length) {
+          wrap.classList.add('hidden');
+          wrap.innerHTML = '';
+          return;
+        }
+        wrap.classList.remove('hidden');
+        wrap.innerHTML = state.extraSections.map((sec, idx) => `
+          <span class="clip-chip">
+            ${escapeHtml(sec)}
+            <button data-rmclip="${idx}" title="Remove queued clip">&times;</button>
+          </span>
+        `).join('');
+      }
+
+      function initDualSlider() {
+        const track = $('dualTrack');
+        const thumbStart = $('thumbStart');
+        const thumbEnd = $('thumbEnd');
+        let dragging = null;
+
+        function posToSec(clientX) {
+          const rect = track.getBoundingClientRect();
+          const pct = Math.max(0, Math.min(1, (clientX - rect.left) / Math.max(1, rect.width)));
+          return Math.round(pct * state.duration);
+        }
+
+        function onMove(e) {
+          if (!dragging) return;
+          const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+          const sec = posToSec(clientX);
+          if (dragging === 'start') {
+            const maxS = state.rangeMode === 'to-end' ? state.duration : Math.max(0, state.endSec - 1);
+            state.startSec = Math.max(0, Math.min(sec, maxS));
+            if ($('syncSeekToggle').checked) seekPlayerTo(state.startSec);
+          } else {
+            const minE = state.rangeMode === 'from-start' ? 1 : Math.min(state.duration, state.startSec + 1);
+            state.endSec = Math.max(minE, Math.min(sec, state.duration));
+            if ($('syncSeekToggle').checked) seekPlayerTo(state.endSec);
+          }
+          renderSlider();
+          renderCommand();
+        }
+
+        function onUp() {
+          if (!dragging) return;
+          thumbStart.classList.remove('active');
+          thumbEnd.classList.remove('active');
+          dragging = null;
+        }
+
+        function startDrag(which, e) {
+          if (!state.enableTimeRange) return;
+          if (which === 'start' && (state.rangeMode === 'from-start' || state.rangeMode === 'from-url')) return;
+          if (which === 'end' && (state.rangeMode === 'to-end' || state.rangeMode === 'from-url')) return;
+          e.preventDefault();
+          dragging = which;
+          (which === 'start' ? thumbStart : thumbEnd).classList.add('active');
+        }
+
+        thumbStart.addEventListener('mousedown', (e) => startDrag('start', e));
+        thumbStart.addEventListener('touchstart', (e) => startDrag('start', e), { passive: false });
+        thumbEnd.addEventListener('mousedown', (e) => startDrag('end', e));
+        thumbEnd.addEventListener('touchstart', (e) => startDrag('end', e), { passive: false });
+
+        track.addEventListener('mousedown', (e) => {
+          if (e.target === thumbStart || e.target === thumbEnd || !state.enableTimeRange || state.rangeMode === 'from-url') return;
+          const sec = posToSec(e.clientX);
+          if (state.rangeMode === 'from-start') {
+            state.endSec = Math.max(1, sec);
+          } else if (state.rangeMode === 'to-end') {
+            state.startSec = Math.min(state.duration, sec);
+          } else {
+            if (Math.abs(sec - state.startSec) <= Math.abs(sec - state.endSec)) {
+              state.startSec = Math.min(sec, Math.max(0, state.endSec - 1));
+            } else {
+              state.endSec = Math.max(sec, Math.min(state.duration, state.startSec + 1));
+            }
+          }
+          renderSlider();
+          renderCommand();
+        });
+
+        window.addEventListener('mousemove', onMove);
+        window.addEventListener('touchmove', onMove, { passive: false });
+        window.addEventListener('mouseup', onUp);
+        window.addEventListener('touchend', onUp);
+      }
+
+      // =======================================================================
+      // 5. VIDEO INFO, MULTI-SOURCE DURATION & YOUTUBE EMBED / FALLBACK
+      // =======================================================================
+      function clearPreviewInterval() {
+        if (clipPreviewInterval) {
+          clearInterval(clipPreviewInterval);
+          clipPreviewInterval = null;
+        }
+      }
+
+      function destroyEmbed() {
+        clearPreviewInterval();
+        if (embedReadyTimeout) {
+          clearTimeout(embedReadyTimeout);
+          embedReadyTimeout = null;
+        }
+        if (ytPlayer && typeof ytPlayer.destroy === 'function') {
+          try { ytPlayer.destroy(); } catch (e) {}
+        }
+        ytPlayer = null;
+        $('embedContainer').innerHTML = '';
+        $('embedContainer').classList.add('hidden');
+        $('btnStartFromPlayer').classList.add('hidden');
+        $('btnEndFromPlayer').classList.add('hidden');
+      }
+
+      function seekPlayerTo(sec) {
+        if (ytPlayer && typeof ytPlayer.seekTo === 'function') {
+          try { ytPlayer.seekTo(sec, true); } catch (e) {}
+        }
+      }
+
+      function getPlayerTime() {
+        if (ytPlayer && typeof ytPlayer.getCurrentTime === 'function') {
+          try { return Math.floor(ytPlayer.getCurrentTime() || 0); } catch (e) {}
+        }
+        return null;
+      }
+
+      function showThumbnailCard(videoId, badgeText = 'Thumbnail Preview', showLocalHint = false) {
+        destroyEmbed();
+        $('previewPlaceholder').classList.add('hidden');
+        const card = $('thumbCard');
+        card.classList.remove('hidden');
+        card.style.backgroundImage = `url("https://i.ytimg.com/vi/${videoId}/hqdefault.jpg"), url("https://i.ytimg.com/vi/${videoId}/mqdefault.jpg")`;
+        $('thumbBadge').textContent = badgeText;
+        $('thumbTitle').textContent = currentMeta.title || `YouTube Video (${videoId})`;
+        $('thumbChannel').textContent = currentMeta.channel || 'YouTube';
+        $('thumbYtLink').href = `https://www.youtube.com/watch?v=${videoId}`;
+        $('btnLocalServerInfo').classList.toggle('hidden', !showLocalHint);
+      }
+
+      function ensureYtIframeApi() {
+        if (window.YT && window.YT.Player) {
+          ytApiReady = true;
+          return;
+        }
+        if (ytScriptLoading) return;
+        ytScriptLoading = true;
+        window.onYouTubeIframeAPIReady = () => {
+          ytApiReady = true;
+          if (pendingEmbedId) {
+            const id = pendingEmbedId;
+            pendingEmbedId = null;
+            mountYouTubeEmbed(id);
+          }
+        };
+        const tag = document.createElement('script');
+        tag.src = 'https://www.youtube.com/iframe_api';
+        document.head.appendChild(tag);
+      }
+
+      function mountYouTubeEmbed(videoId) {
+        destroyEmbed();
+        $('previewPlaceholder').classList.add('hidden');
+        $('thumbCard').classList.add('hidden');
+        const container = $('embedContainer');
+        container.classList.remove('hidden');
+
+        if (!ytApiReady && !(window.YT && window.YT.Player)) {
+          pendingEmbedId = videoId;
+          ensureYtIframeApi();
+          container.innerHTML = '<div class="preview-placeholder">Loading YouTube player API...</div>';
+          return;
+        }
+
+        const iframeId = 'ytEmbedFrame_' + Date.now();
+        const originParam = !isFileProtocol && window.location.origin && window.location.origin !== 'null'
+          ? `&origin=${encodeURIComponent(window.location.origin)}`
+          : '';
+        const src = `https://www.youtube-nocookie.com/embed/${videoId}?enablejsapi=1&rel=0&modestbranding=1${originParam}`;
+
+        const iframe = document.createElement('iframe');
+        iframe.id = iframeId;
+        iframe.src = src;
+        iframe.setAttribute('referrerpolicy', 'strict-origin-when-cross-origin');
+        iframe.setAttribute('allow', 'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture');
+        iframe.allowFullscreen = true;
+        container.innerHTML = '';
+        container.appendChild(iframe);
+
+        let embedResolved = false;
+        embedReadyTimeout = setTimeout(() => {
+          if (!embedResolved) {
+            showThumbnailCard(videoId, 'Embed timed out (Thumbnail mode)', isFileProtocol);
+          }
+        }, 7000);
+
+        try {
+          ytPlayer = new window.YT.Player(iframeId, {
+            events: {
+              onReady: (ev) => {
+                embedResolved = true;
+                if (embedReadyTimeout) { clearTimeout(embedReadyTimeout); embedReadyTimeout = null; }
+                $('btnStartFromPlayer').classList.remove('hidden');
+                $('btnEndFromPlayer').classList.remove('hidden');
+                try {
+                  const d = ev.target.getDuration();
+                  if (d && d > 0) setDuration(Math.round(d), 'YouTube Player');
+                } catch (e) {}
+              },
+              onError: (ev) => {
+                embedResolved = true;
+                if (embedReadyTimeout) { clearTimeout(embedReadyTimeout); embedReadyTimeout = null; }
+                const code = ev && ev.data ? ev.data : 'Error';
+                const label = code === 153
+                  ? 'Embed blocked (Error 153 — needs HTTP server)'
+                  : `Embed unavailable (Error ${code})`;
+                showThumbnailCard(videoId, label, isFileProtocol || code === 153);
+              },
+            },
+          });
+        } catch (err) {
+          showThumbnailCard(videoId, 'Embed unavailable — using Thumbnail', isFileProtocol);
+        }
+      }
+
+      async function fetchNoEmbedMeta(url) {
+        try {
+          const resp = await fetch(`https://noembed.com/embed?url=${encodeURIComponent(url)}`);
+          if (!resp.ok) return null;
+          const data = await resp.json();
+          if (data && !data.error) {
+            return { title: data.title || '', channel: data.author_name || '' };
+          }
+        } catch (e) {}
+        return null;
+      }
+
+      async function fetchSponsorBlockDuration(videoId) {
+        try {
+          const resp = await fetch(`https://sponsor.ajay.app/api/skipSegments?videoID=${encodeURIComponent(videoId)}&categories=["sponsor","intro","outro","selfpromo","interaction","music_offtopic","preview","filler"]`);
+          if (!resp.ok) return 0;
+          const arr = await resp.json();
+          if (Array.isArray(arr) && arr.length) {
+            const found = arr.find((item) => item && typeof item.videoDuration === 'number' && item.videoDuration > 0);
+            if (found) return Math.round(found.videoDuration);
+          }
+        } catch (e) {}
+        return 0;
+      }
+
+      async function fetchYtDataApiInfo(videoId) {
+        const key = (localStorage.getItem(API_KEY_STORAGE) || '').trim();
+        if (!key) return null;
+        try {
+          const resp = await fetch(`https://www.googleapis.com/youtube/v3/videos?part=contentDetails,snippet&id=${encodeURIComponent(videoId)}&key=${encodeURIComponent(key)}`);
+          if (!resp.ok) return null;
+          const data = await resp.json();
+          const item = data && data.items && data.items[0];
+          if (!item) return null;
+          return {
+            title: item.snippet ? item.snippet.title : '',
+            channel: item.snippet ? item.snippet.channelTitle : '',
+            duration: item.contentDetails ? parseIso8601Duration(item.contentDetails.duration) : 0,
+          };
+        } catch (e) {}
+        return null;
+      }
+
+      async function loadVideoInfo() {
+        const rawUrl = state.multiUrl
+          ? (state.multiUrls.split(/\r?\n/).map((s) => s.trim()).find(Boolean) || '')
+          : state.url.trim();
+
+        if (!rawUrl) {
+          showToast('Paste a URL first.', 'warn');
+          return;
+        }
+
+        const parsed = parseYouTubeUrl(rawUrl);
+
+        // Playlist detection banner
+        $('playlistBanner').classList.toggle('hidden', !parsed.listId);
+
+        // URL timestamp hint
+        if (parsed.startSec > 0) {
+          $('urlTimeHint').textContent = `URL starts at ${formatTime(parsed.startSec)}`;
+          $('urlTimeHint').classList.remove('hidden');
+        } else {
+          $('urlTimeHint').classList.add('hidden');
+        }
+
+        if (!parsed.videoId) {
+          currentVideoId = null;
+          destroyEmbed();
+          $('thumbCard').classList.add('hidden');
+          $('previewPlaceholder').classList.remove('hidden');
+          setStatus('Non-YouTube URL — enter Total Duration manually if clipping.', '#fbbf24');
+          return;
+        }
+
+        currentVideoId = parsed.videoId;
+        currentMeta = { title: 'Loading metadata...', channel: '' };
+        $('thumbDurPill').classList.add('hidden');
+        setStatus('Querying metadata & duration...', '#22d3ee');
+
+        // On file:// protocol, avoid YouTube Error 153 by defaulting to Thumbnail Card
+        if (isFileProtocol) {
+          showThumbnailCard(parsed.videoId, 'Local file:// mode (Embed skipped)', true);
+        } else {
+          mountYouTubeEmbed(parsed.videoId);
+        }
+
+        // Parallel metadata + duration lookups
+        const [noembed, sbDur, apiInfo] = await Promise.all([
+          fetchNoEmbedMeta(`https://www.youtube.com/watch?v=${parsed.videoId}`),
+          fetchSponsorBlockDuration(parsed.videoId),
+          fetchYtDataApiInfo(parsed.videoId),
+        ]);
+
+        if (currentVideoId !== parsed.videoId) return;
+
+        currentMeta.title = (apiInfo && apiInfo.title) || (noembed && noembed.title) || `YouTube Video (${parsed.videoId})`;
+        currentMeta.channel = (apiInfo && apiInfo.channel) || (noembed && noembed.channel) || 'YouTube';
+        $('thumbTitle').textContent = currentMeta.title;
+        $('thumbChannel').textContent = currentMeta.channel;
+
+        let gotDuration = false;
+        if (apiInfo && apiInfo.duration > 0) {
+          setDuration(apiInfo.duration, 'YouTube API v3');
+          gotDuration = true;
+        } else if (sbDur > 0) {
+          setDuration(sbDur, 'SponsorBlock API');
+          gotDuration = true;
+        }
+
+        if (!gotDuration) {
+          const titleShort = currentMeta.title.length > 42 ? currentMeta.title.slice(0, 42) + '…' : currentMeta.title;
+          setStatus(
+            isFileProtocol
+              ? `Loaded "${titleShort}" — enter Dur manually or add 🔑 API key.`
+              : `Loaded "${titleShort}" — waiting on player or enter Dur manually.`,
+            '#fbbf24'
+          );
+        }
+
+        // If URL had ?t= timestamp and startSec is still 0, prefill startSec
+        if (parsed.startSec > 0 && parsed.startSec < state.duration && state.startSec === 0) {
+          state.startSec = parsed.startSec;
+          renderSlider();
+          renderCommand();
+        }
+      }
+
+      // =======================================================================
+      // 6. PRESETS, HISTORY & UI SYNC
+      // =======================================================================
+      function buildSponsorChips() {
+        $('sponsorCatsList').innerHTML = SPONSOR_CATS.map((cat) => `
+          <button data-scat="${cat}" class="chip-btn scat-btn${state.sponsorCats.includes(cat) ? ' active' : ''}">${cat}</button>
+        `).join('');
+      }
+
+      function syncUIFromState() {
+        $('urlInput').value = state.url;
+        $('multiUrlInput').value = state.multiUrls;
+        $('multiUrlToggle').checked = state.multiUrl;
+        $('singleUrlWrap').classList.toggle('hidden', state.multiUrl);
+        $('multiUrlWrap').classList.toggle('hidden', !state.multiUrl);
+
+        document.querySelectorAll('.shell-btn').forEach((b) => b.classList.toggle('active', b.dataset.shell === state.shell));
+        document.querySelectorAll('.rmode-btn').forEach((b) => b.classList.toggle('active', b.dataset.rmode === state.rangeMode));
+        document.querySelectorAll('.dmode-btn').forEach((b) => b.classList.toggle('active', b.dataset.dmode === state.downloadMode));
+
+        $('enableTimeRange').checked = state.enableTimeRange;
+        $('optForceKeyframes').checked = state.forceKeyframes;
+        $('optSplitChapters').checked = state.splitChapters;
+        $('manualDurationInput').value = formatTime(state.duration);
+
+        $('optResolution').value = state.resolution;
+        $('optFps').value = state.fps;
+        $('optCustomFormat').value = state.customFormat;
+        $('optCodec').value = state.codec;
+        $('optContainer').value = state.container;
+        $('optRecodeVideo').value = state.recodeVideo;
+        $('optKeepVideo').checked = state.keepVideo;
+        $('optAudioFormat').value = state.audioFormat;
+        $('optAudioQuality').value = state.audioQuality;
+        $('optAudioCodec').value = state.audioCodec;
+
+        $('optPlaylistMode').value = state.playlistMode;
+        $('optPlaylistOrder').value = state.playlistOrder;
+        $('optPlaylistItems').value = state.playlistItems;
+        $('optMaxDownloads').value = state.maxDownloads;
+        $('optArchiveFile').value = state.archiveFile;
+        $('optDateAfter').value = state.dateAfter;
+        $('optDateBefore').value = state.dateBefore;
+        $('optMinFilesize').value = state.minFilesize;
+        $('optMaxFilesize').value = state.maxFilesize;
+        $('optMatchTitle').value = state.matchTitle;
+        $('optRejectTitle').value = state.rejectTitle;
+        $('optLiveFromStart').checked = state.liveFromStart;
+        $('optWaitForVideo').checked = state.waitForVideo;
+        $('optSkipLive').checked = state.skipLive;
+
+        $('optSubMode').value = state.subMode;
+        $('optSubFormat').value = state.subFormat;
+        $('optSubLangs').value = state.subLangs;
+        $('optEmbedSubs').checked = state.embedSubs;
+        $('optEmbedMeta').checked = state.embedMeta;
+        $('optEmbedThumb').checked = state.embedThumb;
+        $('optEmbedChapters').checked = state.embedChapters;
+        $('optWriteThumb').checked = state.writeThumb;
+        $('optWriteDesc').checked = state.writeDesc;
+        $('optWriteInfoJson').checked = state.writeInfoJson;
+        $('optSponsorMode').value = state.sponsorMode;
+        buildSponsorChips();
+
+        $('optSaveDir').value = state.saveDir;
+        $('optOutputTemplate').value = state.outputTemplate;
+        $('optOverwrite').value = state.overwrite;
+        $('optWinFilenames').checked = state.winFilenames;
+        $('optRestrictFilenames').checked = state.restrictFilenames;
+        $('optCookiesBrowser').value = state.cookiesBrowser;
+        $('optSpeedLimit').value = state.speedLimit;
+        $('optFragments').value = state.fragments;
+        $('fragVal').textContent = state.fragments;
+        $('optRetries').value = state.retries;
+        $('optSleep').value = state.sleep;
+        $('optProxy').value = state.proxy;
+        $('optNoMtime').checked = state.noMtime;
+        $('optIgnoreErrors').checked = state.ignoreErrors;
+        $('optSimulate').checked = state.simulate;
+        $('optVerbose').checked = state.verbose;
+        $('optQuiet').checked = state.quiet;
+        $('optExtraArgs').value = state.extraArgs;
+
+        renderSlider();
+        renderQueuedClips();
+        renderCommand();
+      }
+
+      function applyPreset(name) {
+        if (name === 'best') {
+          Object.assign(state, {
+            downloadMode: 'video-audio', resolution: 'best', fps: 'any', codec: 'any', container: 'auto',
+            recodeVideo: 'none', audioFormat: 'best', audioQuality: 'default', customFormat: '', enableTimeRange: false,
+          });
+        } else if (name === 'mp4') {
+          Object.assign(state, {
+            downloadMode: 'video-audio', resolution: '1080', codec: 'h264', container: 'mp4',
+            recodeVideo: 'none', audioFormat: 'best', customFormat: '',
+          });
+        } else if (name === 'mp3') {
+          Object.assign(state, {
+            downloadMode: 'audio-only', audioFormat: 'mp3', audioQuality: '0', embedThumb: true, embedMeta: true,
+          });
+          showToast('MP3 preset enables FFmpeg audio re-encoding.', 'warn');
         } else if (name === 'clip') {
-          Object.assign(state, { downloadMode: 'video-audio', enableTimeRange: true, rangeMode: 'custom', forceKeyframes: false });
-          if (state.endSec === state.duration && state.duration > 60) { state.startSec = 0; state.endSec = 60; }
+          Object.assign(state, {
+            downloadMode: 'video-audio', enableTimeRange: true, rangeMode: 'custom', forceKeyframes: false,
+          });
+          if (state.endSec === state.duration && state.duration > 60) {
+            state.startSec = 0;
+            state.endSec = 60;
+          }
         } else if (name === 'playlist') {
-// ... existing code ... -->
+          Object.assign(state, {
+            downloadMode: 'video-audio', playlistMode: 'yes', archiveFile: 'archive.txt',
+            outputTemplate: '%(playlist_index)02d - %(title)s [%(id)s].%(ext)s', ignoreErrors: true,
+          });
+        } else if (name === '4k') {
+          Object.assign(state, {
+            downloadMode: 'video-audio', resolution: '2160', codec: 'any', container: 'mkv',
+            recodeVideo: 'none', embedChapters: true, embedMeta: true,
+          });
+        } else if (name === 'formats') {
+          Object.assign(state, { downloadMode: 'list-formats' });
+        }
+        syncUIFromState();
+      }
+
+      function loadHistory() {
+        try {
+          const parsed = JSON.parse(localStorage.getItem(HISTORY_STORAGE) || '[]');
+          return Array.isArray(parsed) ? parsed : [];
+        } catch (e) {
+          return [];
+        }
+      }
+
+      function saveToHistory(cmd) {
+        if (!cmd) return;
+        const list = loadHistory().filter((item) => item.cmd !== cmd);
+        list.unshift({ cmd, ts: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) });
+        localStorage.setItem(HISTORY_STORAGE, JSON.stringify(list.slice(0, 20)));
+        renderHistory();
+      }
+
+      function renderHistory() {
+        const list = loadHistory();
+        $('historyCount').textContent = String(list.length);
+        const container = $('historyList');
+        if (!list.length) {
+          container.innerHTML = '<span class="muted" style="text-align:center;padding:14px;">No commands copied yet.</span>';
+          return;
+        }
+        container.innerHTML = list.map((item, idx) => `
+          <div class="history-row">
+            <div style="min-width:0;flex:1;">
+              <div class="mono truncate" style="font-size:11.5px;color:var(--text);" title="${escapeHtml(item.cmd)}">${escapeHtml(item.cmd)}</div>
+              <div style="font-size:10px;color:var(--text-muted);">${escapeHtml(item.ts)}</div>
+            </div>
+            <button data-hcopy="${idx}" class="btn-xs btn-emerald">Copy</button>
+          </div>
+        `).join('');
+      }
+
+      // =======================================================================
+      // 7. EVENT BINDINGS
+      // =======================================================================
+      function bindEvents() {
+        // Presets
+        document.querySelectorAll('.preset-btn').forEach((btn) => {
+          btn.addEventListener('click', () => applyPreset(btn.dataset.preset));
+        });
+
+        // Shell mode
+        document.querySelectorAll('.shell-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            state.shell = btn.dataset.shell;
+            document.querySelectorAll('.shell-btn').forEach((b) => b.classList.toggle('active', b === btn));
+            renderCommand();
+          });
+        });
+
         // Explain floating popover
         $('btnExplain').addEventListener('click', () => $('explainPopover').classList.toggle('hidden'));
         $('reencodeStatusPill').addEventListener('click', () => $('explainPopover').classList.toggle('hidden'));
         $('btnCloseExplain').addEventListener('click', () => $('explainPopover').classList.add('hidden'));
-// ... existing code ... -->
+
+        // Copy & Download .bat
+        $('btnCopyCmd').addEventListener('click', () => {
+          const cmd = $('commandOutput').dataset.plain || '';
+          copyText(cmd);
+          saveToHistory(cmd);
+          showToast('Command copied to clipboard!', 'success');
+        });
+
+        $('btnDownloadBat').addEventListener('click', () => {
+          const prevShell = state.shell;
+          state.shell = 'bat';
+          const tokens = buildTokens();
+          const cmdLine = tokens.map((t) => (
+            t.rawUnquoted ? t.raw : (t.type === 'bin' || t.type === 'flag' ? t.raw : quoteArg(t.raw, 'bat', t.isPathWithEnv))
+          )).join(' ');
+          state.shell = prevShell;
+
+          const batBody = `@echo off\r\nchcp 65001 >nul\r\n${cmdLine}\r\necho.\r\npause\r\n`;
+          const blob = new Blob([batBody], { type: 'application/x-bat;charset=utf-8' });
+          const a = document.createElement('a');
+          a.href = URL.createObjectURL(blob);
+          a.download = 'yt-dlp-download.bat';
+          document.body.appendChild(a);
+          a.click();
+          setTimeout(() => {
+            URL.revokeObjectURL(a.href);
+            a.remove();
+          }, 150);
+          showToast('Downloaded yt-dlp-download.bat', 'success');
+        });
+
+        // Reset All
         $('btnResetAll').addEventListener('click', () => {
           Object.assign(state, {
             enableTimeRange: false, rangeMode: 'custom', startSec: 0, endSec: state.duration, extraSections: [],
             forceKeyframes: false, splitChapters: false, downloadMode: 'video-audio', resolution: 'best', fps: 'any',
             customFormat: '', codec: 'any', container: 'auto', recodeVideo: 'none', keepVideo: false,
             audioFormat: 'best', audioQuality: 'default', audioCodec: 'any', playlistMode: 'auto', playlistOrder: 'default',
-// ... existing code ... -->
+            playlistItems: '', maxDownloads: '', archiveFile: '', dateAfter: '', dateBefore: '', minFilesize: '',
+            maxFilesize: '', matchTitle: '', rejectTitle: '', liveFromStart: false, waitForVideo: false, skipLive: false,
+            subMode: 'none', subFormat: 'best', subLangs: '', embedSubs: false, embedMeta: false, embedThumb: false,
+            embedChapters: false, writeThumb: false, writeDesc: false, writeInfoJson: false, sponsorMode: 'off',
+            sponsorCats: ['sponsor'], saveDir: '', outputTemplate: '', overwrite: 'default', winFilenames: false,
+            restrictFilenames: false, cookiesBrowser: '', speedLimit: '', fragments: 1, retries: '', sleep: '',
+            proxy: '', noMtime: false, ignoreErrors: false, simulate: false, verbose: false, quiet: false, extraArgs: '',
+          });
+          syncUIFromState();
+          showToast('Settings reset to lossless defaults.', 'info');
+        });
+
+        // URL inputs & Load Info
+        $('urlInput').addEventListener('input', (e) => {
+          state.url = e.target.value;
+          renderCommand();
+        });
+        $('urlInput').addEventListener('keydown', (e) => {
+          if (e.key === 'Enter') loadVideoInfo();
+        });
+        $('urlInput').addEventListener('paste', () => {
+          setTimeout(() => {
+            state.url = $('urlInput').value;
+            renderCommand();
+            if (parseYouTubeUrl(state.url).videoId) loadVideoInfo();
+          }, 30);
+        });
+        $('multiUrlInput').addEventListener('input', (e) => {
+          state.multiUrls = e.target.value;
+          renderCommand();
+        });
+        $('multiUrlToggle').addEventListener('change', (e) => {
+          state.multiUrl = e.target.checked;
+          $('singleUrlWrap').classList.toggle('hidden', state.multiUrl);
+          $('multiUrlWrap').classList.toggle('hidden', !state.multiUrl);
+          renderCommand();
+        });
+        $('btnLoadInfo').addEventListener('click', loadVideoInfo);
+
+        // API Key Popover
+        $('btnApiKey').addEventListener('click', () => {
+          $('ytApiKeyInput').value = localStorage.getItem(API_KEY_STORAGE) || '';
+          $('apiKeyPopover').classList.toggle('hidden');
+        });
+        $('btnCloseApiKey').addEventListener('click', () => $('apiKeyPopover').classList.add('hidden'));
+        $('btnSaveApiKey').addEventListener('click', () => {
+          const val = $('ytApiKeyInput').value.trim();
+          if (val) {
+            localStorage.setItem(API_KEY_STORAGE, val);
+            showToast('YouTube API key saved locally.', 'success');
+          } else {
+            localStorage.removeItem(API_KEY_STORAGE);
+            showToast('YouTube API key cleared.', 'info');
+          }
+          $('apiKeyPopover').classList.add('hidden');
+          if (currentVideoId) loadVideoInfo();
+        });
+
+        // Playlist Banner buttons
+        $('btnBannerSingle').addEventListener('click', () => {
+          state.playlistMode = 'no';
+          $('optPlaylistMode').value = 'no';
+          $('btnBannerSingle').classList.add('active');
+          $('btnBannerPlaylist').classList.remove('active');
+          renderCommand();
+        });
+        $('btnBannerPlaylist').addEventListener('click', () => {
+          state.playlistMode = 'yes';
+          $('optPlaylistMode').value = 'yes';
+          $('btnBannerPlaylist').classList.add('active');
+          $('btnBannerSingle').classList.remove('active');
+          renderCommand();
+        });
+
+        // Time Range controls
+        $('enableTimeRange').addEventListener('change', (e) => {
+          state.enableTimeRange = e.target.checked;
+          renderSlider();
+          renderCommand();
+        });
+        document.querySelectorAll('.rmode-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            state.rangeMode = btn.dataset.rmode;
+            if (!state.enableTimeRange) {
+              state.enableTimeRange = true;
+              $('enableTimeRange').checked = true;
+            }
+            document.querySelectorAll('.rmode-btn').forEach((b) => b.classList.toggle('active', b === btn));
+            renderSlider();
+            renderCommand();
+          });
+        });
+
+        $('manualDurationInput').addEventListener('change', (e) => {
+          const sec = parseTime(e.target.value);
+          if (sec > 0) setDuration(sec, 'Manual');
+          else e.target.value = formatTime(state.duration);
+        });
+
+        $('btnCopyDurCmd').addEventListener('click', () => {
+          const u = state.url.trim() || 'https://www.youtube.com/watch?v=VIDEO_ID';
+          copyText(`yt-dlp --print duration_string "${u}"`);
+          showToast('Copied duration query command!', 'success');
+        });
+
+        $('startTimeInput').addEventListener('change', (e) => {
+          const sec = parseTime(e.target.value);
+          const maxS = state.rangeMode === 'to-end' ? state.duration : Math.max(0, state.endSec - 1);
+          state.startSec = Math.max(0, Math.min(sec, maxS));
+          renderSlider();
+          renderCommand();
+        });
+
+        $('endTimeInput').addEventListener('change', (e) => {
+          const sec = parseTime(e.target.value);
+          const minE = state.rangeMode === 'from-start' ? 1 : Math.min(state.duration, state.startSec + 1);
+          state.endSec = Math.max(minE, Math.min(sec, state.duration));
+          renderSlider();
+          renderCommand();
+        });
+
+        document.querySelectorAll('[data-nudge]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            if (!state.enableTimeRange) return;
+            const [which, deltaStr] = btn.dataset.nudge.split(':');
+            const delta = parseInt(deltaStr, 10);
+            if (which === 'start' && state.rangeMode !== 'from-start' && state.rangeMode !== 'from-url') {
+              const maxS = state.rangeMode === 'to-end' ? state.duration : Math.max(0, state.endSec - 1);
+              state.startSec = Math.max(0, Math.min(state.startSec + delta, maxS));
+              if ($('syncSeekToggle').checked) seekPlayerTo(state.startSec);
+            } else if (which === 'end' && state.rangeMode !== 'to-end' && state.rangeMode !== 'from-url') {
+              const minE = state.rangeMode === 'from-start' ? 1 : Math.min(state.duration, state.startSec + 1);
+              state.endSec = Math.max(minE, Math.min(state.endSec + delta, state.duration));
+              if ($('syncSeekToggle').checked) seekPlayerTo(state.endSec);
+            }
+            renderSlider();
+            renderCommand();
+          });
+        });
+
+        $('btnQueueClip').addEventListener('click', () => {
+          if (!state.enableTimeRange) return;
+          let sec = '';
+          if (state.rangeMode === 'custom') sec = `*${formatTime(state.startSec)}-${formatTime(state.endSec)}`;
+          else if (state.rangeMode === 'to-end') sec = `*${formatTime(state.startSec)}-inf`;
+          else if (state.rangeMode === 'from-start') sec = `*00:00:00-${formatTime(state.endSec)}`;
+          else if (state.rangeMode === 'from-url') sec = '*from-url';
+          if (sec && !state.extraSections.includes(sec)) {
+            state.extraSections.push(sec);
+            renderQueuedClips();
+            renderCommand();
+            showToast(`Queued section ${sec}`, 'success');
+          }
+        });
+
+        $('queuedClipsWrap').addEventListener('click', (e) => {
+          const btn = e.target.closest('[data-rmclip]');
+          if (!btn) return;
+          const idx = parseInt(btn.dataset.rmclip, 10);
+          state.extraSections.splice(idx, 1);
+          renderQueuedClips();
+          renderCommand();
+        });
+
+        $('optForceKeyframes').addEventListener('change', (e) => { state.forceKeyframes = e.target.checked; renderCommand(); });
+        $('optSplitChapters').addEventListener('change', (e) => { state.splitChapters = e.target.checked; renderCommand(); });
+
+        // Preview Card & Player Sync buttons
+        const setStartFromPlayer = () => {
+          const t = getPlayerTime();
+          if (t === null) { showToast('Player not active. Load via HTTP/Try Embed to sync.', 'warn'); return; }
+          state.enableTimeRange = true;
+          $('enableTimeRange').checked = true;
+          state.startSec = Math.min(t, Math.max(0, state.endSec - 1));
+          renderSlider();
+          renderCommand();
+        };
+
+        const setEndFromPlayer = () => {
+          const t = getPlayerTime();
+          if (t === null) { showToast('Player not active. Load via HTTP/Try Embed to sync.', 'warn'); return; }
+          state.enableTimeRange = true;
+          $('enableTimeRange').checked = true;
+          state.endSec = Math.max(t, Math.min(state.duration, state.startSec + 1));
+          renderSlider();
+          renderCommand();
+        };
+
+        $('btnStartFromPlayer').addEventListener('click', setStartFromPlayer);
+        $('btnPlayerSetStart').addEventListener('click', setStartFromPlayer);
+        $('btnEndFromPlayer').addEventListener('click', setEndFromPlayer);
+        $('btnPlayerSetEnd').addEventListener('click', setEndFromPlayer);
+
+        $('btnPlayerPreview').addEventListener('click', () => {
+          if (!ytPlayer || typeof ytPlayer.seekTo !== 'function') {
+            showToast('Live preview requires an active YouTube embed.', 'warn');
+            return;
+          }
+          clearPreviewInterval();
+          const start = state.rangeMode === 'from-start' ? 0 : state.startSec;
+          const end = state.rangeMode === 'to-end' ? state.duration : state.endSec;
+          ytPlayer.seekTo(start, true);
+          ytPlayer.playVideo();
+          clipPreviewInterval = setInterval(() => {
+            const cur = getPlayerTime();
+            if (cur !== null && cur >= end) {
+              try { ytPlayer.pauseVideo(); } catch (e) {}
+              clearPreviewInterval();
+            }
+          }, 300);
+        });
+
+        $('btnTryEmbed').addEventListener('click', () => {
+          if (currentVideoId) mountYouTubeEmbed(currentVideoId);
+        });
+
+        $('btnLocalServerInfo').addEventListener('click', () => $('localServerPopover').classList.toggle('hidden'));
+        $('btnCloseLocalServer').addEventListener('click', () => $('localServerPopover').classList.add('hidden'));
+        $('btnCopyServerCmd').addEventListener('click', () => {
+          copyText('python -m http.server 8765');
+          showToast('Copied local server command!', 'success');
+        });
+
+        // Tabs
+        document.querySelectorAll('.tab-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const target = btn.dataset.tab;
+            document.querySelectorAll('.tab-btn').forEach((b) => b.classList.toggle('active', b === btn));
+            document.querySelectorAll('.tab-panel').forEach((p) => p.classList.toggle('hidden', p.id !== `tab-${target}`));
+          });
+        });
+
+        // Download mode buttons
+        document.querySelectorAll('.dmode-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            state.downloadMode = btn.dataset.dmode;
+            document.querySelectorAll('.dmode-btn').forEach((b) => b.classList.toggle('active', b === btn));
+            renderCommand();
+          });
+        });
+
+        // Standard Select / Input / Checkbox bindings
+        const bindVal = (id, key, evName = 'input') => {
+          $(id).addEventListener(evName, (e) => { state[key] = e.target.value; renderCommand(); });
+        };
+        const bindChk = (id, key) => {
+          $(id).addEventListener('change', (e) => { state[key] = e.target.checked; renderCommand(); });
+        };
+
+        bindVal('optResolution', 'resolution', 'change');
+        bindVal('optFps', 'fps', 'change');
+        bindVal('optCustomFormat', 'customFormat');
+        bindVal('optCodec', 'codec', 'change');
+        bindVal('optContainer', 'container', 'change');
+        bindVal('optRecodeVideo', 'recodeVideo', 'change');
+        bindChk('optKeepVideo', 'keepVideo');
+        bindVal('optAudioFormat', 'audioFormat', 'change');
+        bindVal('optAudioQuality', 'audioQuality', 'change');
+        bindVal('optAudioCodec', 'audioCodec', 'change');
+
+        bindVal('optPlaylistMode', 'playlistMode', 'change');
+        bindVal('optPlaylistOrder', 'playlistOrder', 'change');
+        bindVal('optPlaylistItems', 'playlistItems');
+        bindVal('optMaxDownloads', 'maxDownloads');
+        bindVal('optArchiveFile', 'archiveFile');
+        bindVal('optDateAfter', 'dateAfter', 'change');
+        bindVal('optDateBefore', 'dateBefore', 'change');
+        bindVal('optMinFilesize', 'minFilesize');
+        bindVal('optMaxFilesize', 'maxFilesize');
+        bindVal('optMatchTitle', 'matchTitle');
+        bindVal('optRejectTitle', 'rejectTitle');
+        bindChk('optLiveFromStart', 'liveFromStart');
+        bindChk('optWaitForVideo', 'waitForVideo');
+        bindChk('optSkipLive', 'skipLive');
+
+        bindVal('optSubMode', 'subMode', 'change');
+        bindVal('optSubFormat', 'subFormat', 'change');
+        bindVal('optSubLangs', 'subLangs');
+        bindChk('optEmbedSubs', 'embedSubs');
+        bindChk('optEmbedMeta', 'embedMeta');
+        bindChk('optEmbedThumb', 'embedThumb');
+        bindChk('optEmbedChapters', 'embedChapters');
+        bindChk('optWriteThumb', 'writeThumb');
+        bindChk('optWriteDesc', 'writeDesc');
+        bindChk('optWriteInfoJson', 'writeInfoJson');
+        bindVal('optSponsorMode', 'sponsorMode', 'change');
+
+        $('sponsorCatsList').addEventListener('click', (e) => {
+          const btn = e.target.closest('.scat-btn');
+          if (!btn) return;
+          const cat = btn.dataset.scat;
+          if (state.sponsorCats.includes(cat)) {
+            state.sponsorCats = state.sponsorCats.filter((c) => c !== cat);
+          } else {
+            state.sponsorCats.push(cat);
+          }
+          btn.classList.toggle('active', state.sponsorCats.includes(cat));
+          renderCommand();
+        });
+
+        bindVal('optSaveDir', 'saveDir');
+        bindVal('optOutputTemplate', 'outputTemplate');
+        bindVal('optOverwrite', 'overwrite', 'change');
+        bindChk('optWinFilenames', 'winFilenames');
+        bindChk('optRestrictFilenames', 'restrictFilenames');
+        bindVal('optCookiesBrowser', 'cookiesBrowser', 'change');
+        bindVal('optSpeedLimit', 'speedLimit');
+        $('optFragments').addEventListener('input', (e) => {
+          state.fragments = Number(e.target.value) || 1;
+          $('fragVal').textContent = state.fragments;
+          renderCommand();
+        });
+        bindVal('optRetries', 'retries');
+        bindVal('optSleep', 'sleep');
+        bindVal('optProxy', 'proxy');
+        bindChk('optNoMtime', 'noMtime');
+        bindChk('optIgnoreErrors', 'ignoreErrors');
+        bindChk('optSimulate', 'simulate');
+        bindChk('optVerbose', 'verbose');
+        bindChk('optQuiet', 'quiet');
+        bindVal('optExtraArgs', 'extraArgs');
+
+        // Output template helper chips
+        document.querySelectorAll('.token-chip').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const tok = btn.dataset.token;
+            const inp = $('optOutputTemplate');
+            const start = inp.selectionStart ?? inp.value.length;
+            const end = inp.selectionEnd ?? inp.value.length;
+            inp.value = inp.value.slice(0, start) + tok + inp.value.slice(end);
+            state.outputTemplate = inp.value;
+            inp.focus();
+            renderCommand();
+          });
+        });
+
+        // History actions
+        $('historyList').addEventListener('click', (e) => {
+          const btn = e.target.closest('[data-hcopy]');
+          if (!btn) return;
+          const idx = parseInt(btn.dataset.hcopy, 10);
+          const list = loadHistory();
+          if (list[idx]) {
+            copyText(list[idx].cmd);
+            showToast('Copied command from history!', 'success');
+          }
+        });
+        $('btnClearHistory').addEventListener('click', () => {
+          localStorage.removeItem(HISTORY_STORAGE);
+          renderHistory();
+          showToast('History cleared.', 'info');
+        });
+
+        // Close popovers on outside click
+        document.addEventListener('click', (e) => {
+          if (!$('explainPopover').contains(e.target) && e.target !== $('btnExplain') && e.target !== $('reencodeStatusPill')) {
+            $('explainPopover').classList.add('hidden');
+          }
+          if (!$('apiKeyPopover').contains(e.target) && e.target !== $('btnApiKey')) {
+            $('apiKeyPopover').classList.add('hidden');
+          }
+          if (!$('localServerPopover').contains(e.target) && e.target !== $('btnLocalServerInfo')) {
+            $('localServerPopover').classList.add('hidden');
+          }
+        });
+      }
+
+      // =======================================================================
+      // 8. INIT
+      // =======================================================================
+      initDualSlider();
+      bindEvents();
+      buildSponsorChips();
+      renderHistory();
+      syncUIFromState();
+    })();
+  </script>
+</body>
+</html>
