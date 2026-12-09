@@ -231,6 +231,54 @@
     .tok-url { color: #c084fc; }
     .tok-dim { opacity: 0.48; }
 
+    /* Re-encode Indicators & Global Status Pill */
+    .reencode-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      font-size: 9.5px;
+      font-weight: 700;
+      padding: 1px 5px;
+      border-radius: 99px;
+      background: rgba(245, 158, 11, 0.16);
+      border: 1px solid rgba(245, 158, 11, 0.45);
+      color: #fbbf24;
+      white-space: nowrap;
+      vertical-align: middle;
+      cursor: help;
+    }
+    .reencode-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 11px;
+      font-weight: 600;
+      padding: 4px 9px;
+      border-radius: 99px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background 0.15s, border-color 0.15s;
+    }
+    .reencode-pill.safe {
+      background: rgba(16, 185, 129, 0.12);
+      border: 1px solid rgba(16, 185, 129, 0.35);
+      color: #34d399;
+    }
+    .reencode-pill.warn {
+      background: rgba(245, 158, 11, 0.18);
+      border: 1px solid rgba(251, 191, 36, 0.7);
+      color: #fbbf24;
+      animation: reencodePulse 2s ease-in-out infinite;
+    }
+    @keyframes reencodePulse {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(251, 191, 36, 0.35); }
+      50% { box-shadow: 0 0 0 4px rgba(251, 191, 36, 0); }
+    }
+    .explain-item.is-reencode {
+      border-color: rgba(245, 158, 11, 0.45);
+      background: rgba(245, 158, 11, 0.06);
+    }
+
     /* Floating Popovers (Explain & API Key) */
     .popover {
       position: absolute;
@@ -760,16 +808,17 @@
         </div>
 
         <div class="presets-bar">
-          <button data-preset="best" class="preset-btn">Best</button>
-          <button data-preset="mp4" class="preset-btn">MP4 H.264</button>
-          <button data-preset="mp3" class="preset-btn">MP3</button>
-          <button data-preset="clip" class="preset-btn" style="color:var(--cyan);">Clip</button>
-          <button data-preset="playlist" class="preset-btn">Playlist</button>
-          <button data-preset="4k" class="preset-btn">4K MKV</button>
-          <button data-preset="formats" class="preset-btn" style="color:var(--amber);">-F</button>
+          <button data-preset="best" class="preset-btn" title="Best quality lossless download (no re-encode)">Best</button>
+          <button data-preset="mp4" class="preset-btn" title="Native H.264 + AAC remuxed to MP4 (no re-encode)">MP4 H.264</button>
+          <button data-preset="mp3" class="preset-btn" title="Triggers FFmpeg audio re-encoding to MP3" style="color:var(--amber);">⚡ MP3</button>
+          <button data-preset="clip" class="preset-btn" title="Time range clip with lossless stream copy (no re-encode)" style="color:var(--cyan);">Clip</button>
+          <button data-preset="playlist" class="preset-btn" title="Full playlist archive (no re-encode)">Playlist</button>
+          <button data-preset="4k" class="preset-btn" title="4K remuxed to MKV (no re-encode)">4K MKV</button>
+          <button data-preset="formats" class="preset-btn" title="List available formats only" style="color:var(--amber);">-F</button>
         </div>
 
         <div class="header-actions">
+          <button id="reencodeStatusPill" class="reencode-pill safe" title="No FFmpeg re-encoding flags active — fast, lossless downloads.">✓ Stream Copy (No Re-encode)</button>
           <div class="seg-group">
             <button data-shell="cmd" class="shell-btn active">CMD</button>
             <button data-shell="bat" class="shell-btn">.bat</button>
@@ -915,7 +964,8 @@
             <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
               <button id="btnQueueClip" class="btn-xs" style="color:var(--cyan);">+ Queue</button>
               <label class="check-item" style="font-size:11px;" title="--force-keyframes-at-cuts">
-                <input type="checkbox" id="optForceKeyframes" checked /> Keyframes
+                <input type="checkbox" id="optForceKeyframes" /> Keyframes
+                <span class="reencode-badge" title="Forces FFmpeg to re-encode the clip to insert keyframes at exact cut timestamps. Slower with minor quality loss; leave off for instant lossless stream copy.">⚡ Re-encodes</span>
               </label>
               <label class="check-item" style="font-size:11px;" title="--split-chapters">
                 <input type="checkbox" id="optSplitChapters" /> Split Ch.
@@ -1068,13 +1118,16 @@
               </div>
             </div>
             <div class="field">
-              <label>Force Re-encode (--recode-video)</label>
+              <label style="display:flex;align-items:center;justify-content:space-between;gap:4px;">
+                <span>Force Re-encode (--recode-video)</span>
+                <span class="reencode-badge" title="Forces full video transcoding via FFmpeg. Use Container (--merge-output-format) for instant lossless remuxing instead.">⚡ Re-encodes</span>
+              </label>
               <select id="optRecodeVideo">
-                <option value="none">Off (Fast Remux)</option>
-                <option value="mp4">Re-encode to MP4</option>
-                <option value="mkv">Re-encode to MKV</option>
-                <option value="webm">Re-encode to WebM</option>
-                <option value="mov">Re-encode to MOV</option>
+                <option value="none">None (Lossless Remux)</option>
+                <option value="mp4">Re-encode to MP4 (⚡ Re-encodes)</option>
+                <option value="mkv">Re-encode to MKV (⚡ Re-encodes)</option>
+                <option value="webm">Re-encode to WebM (⚡ Re-encodes)</option>
+                <option value="mov">Re-encode to MOV (⚡ Re-encodes)</option>
               </select>
             </div>
             <label class="check-item" style="margin-top:2px;">
@@ -1087,20 +1140,26 @@
             <div class="panel-title"><span>Audio Extraction &amp; Quality</span></div>
             <div class="field-grid">
               <div class="field">
-                <label>Audio Format (--audio-format)</label>
+                <label style="display:flex;align-items:center;justify-content:space-between;gap:4px;">
+                  <span>Audio Format (--audio-format)</span>
+                  <span id="audioReencodeBadge" class="reencode-badge hidden" title="FFmpeg will transcode the extracted audio stream to the selected format.">⚡ Audio Re-encode</span>
+                </label>
                 <select id="optAudioFormat">
-                  <option value="best">Best (Original)</option>
-                  <option value="mp3">MP3</option>
-                  <option value="m4a">M4A</option>
-                  <option value="opus">Opus</option>
-                  <option value="flac">FLAC (Lossless)</option>
-                  <option value="wav">WAV</option>
-                  <option value="aac">AAC</option>
+                  <option value="best">best (No Re-encode / Stream Copy)</option>
+                  <option value="mp3">MP3 (⚡ Re-encodes)</option>
+                  <option value="m4a">M4A (⚡ Re-encodes)</option>
+                  <option value="opus">Opus (⚡ Re-encodes)</option>
+                  <option value="flac">FLAC Lossless (⚡ Re-encodes)</option>
+                  <option value="wav">WAV (⚡ Re-encodes)</option>
+                  <option value="aac">AAC (⚡ Re-encodes)</option>
                 </select>
               </div>
               <div class="field">
-                <label>Audio Quality (--audio-quality)</label>
-                <select id="optAudioQuality">
+                <label style="display:flex;align-items:center;justify-content:space-between;gap:4px;">
+                  <span>Audio Quality (--audio-quality)</span>
+                  <span class="reencode-badge" title="Only applies when re-encoding audio to a non-'best' format.">⚡ Re-encodes</span>
+                </label>
+                <select id="optAudioQuality" disabled>
                   <option value="default">Default (5)</option>
                   <option value="0">0 (Best VBR)</option>
                   <option value="320K">320 kbps</option>
@@ -1261,6 +1320,9 @@
                 <option value="mark">Mark as Chapters (--sponsorblock-mark)</option>
               </select>
             </div>
+            <div style="font-size:10.5px;color:var(--text-muted);line-height:1.35;">
+              <code>--sponsorblock-remove</code> uses lossless stream copy unless <code>--force-keyframes-at-cuts</code> is enabled.
+            </div>
             <div class="field">
               <label>Categories</label>
               <div id="sponsorCatsList" class="chips-row"></div>
@@ -1402,7 +1464,7 @@
         startSec: 0,
         endSec: 600,
         extraSections: [],
-        forceKeyframes: true,
+        forceKeyframes: false,
         splitChapters: false,
         // Video & Audio
         downloadMode: 'video-audio',
@@ -1561,8 +1623,8 @@
 
       function buildTokens() {
         const tokens = [{ type: 'bin', raw: 'yt-dlp', explain: 'Runs the yt-dlp media downloader' }];
-        const add = (flag, val, explain, isPathWithEnv = false) => {
-          tokens.push({ type: 'flag', raw: flag, explain });
+        const add = (flag, val, explain, isPathWithEnv = false, reencodes = false) => {
+          tokens.push({ type: 'flag', raw: flag, explain, reencodes, valSummary: val !== null && val !== undefined && val !== '' ? `${flag} ${val}` : flag });
           if (val !== null && val !== undefined && val !== '') {
             tokens.push({ type: 'val', raw: String(val), isPathWithEnv });
           }
@@ -1572,9 +1634,13 @@
           add('-F', null, 'Lists all available video & audio formats without downloading');
         } else {
           if (state.downloadMode === 'audio-only') {
-            add('-x', null, 'Extracts audio stream only using FFmpeg');
-            if (state.audioFormat !== 'best') add('--audio-format', state.audioFormat, `Converts audio to ${state.audioFormat.toUpperCase()}`);
-            if (state.audioQuality !== 'default') add('--audio-quality', state.audioQuality, `Sets audio quality to ${state.audioQuality}`);
+            add('-x', null, 'Extracts audio stream only (stream copy when format is best)');
+            if (state.audioFormat !== 'best') {
+              add('--audio-format', state.audioFormat, `Transcodes audio to ${state.audioFormat.toUpperCase()} via FFmpeg`, false, true);
+              if (state.audioQuality !== 'default') {
+                add('--audio-quality', state.audioQuality, `Sets FFmpeg re-encode audio quality to ${state.audioQuality}`, false, true);
+              }
+            }
             if (state.audioCodec !== 'any') add('-S', `acodec:${state.audioCodec}`, `Prefers ${state.audioCodec.toUpperCase()} audio codec`);
             if (state.keepVideo) add('-k', null, 'Keeps intermediate video file');
           } else {
@@ -1606,9 +1672,9 @@
             }
 
             if (state.recodeVideo !== 'none') {
-              add('--recode-video', state.recodeVideo, `Re-encodes video to ${state.recodeVideo.toUpperCase()} via FFmpeg`);
+              add('--recode-video', state.recodeVideo, `Forces full video re-encoding to ${state.recodeVideo.toUpperCase()} via FFmpeg`, false, true);
             } else if (state.container !== 'auto') {
-              add('--merge-output-format', state.container, `Remuxes/merges streams into ${state.container.toUpperCase()}`);
+              add('--merge-output-format', state.container, `Losslessly remuxes/merges streams into ${state.container.toUpperCase()}`);
             }
             if (state.keepVideo) add('-k', null, 'Keeps intermediate video file');
           }
@@ -1622,7 +1688,7 @@
             else if (state.rangeMode === 'from-url') sec = '*from-url';
             if (sec) add('--download-sections', sec, `Downloads specified time range (${sec})`);
             state.extraSections.forEach((s) => add('--download-sections', s, `Queued clip section (${s})`));
-            if (state.forceKeyframes) add('--force-keyframes-at-cuts', null, 'Frame-accurate FFmpeg cuts');
+            if (state.forceKeyframes) add('--force-keyframes-at-cuts', null, 'Forces FFmpeg to re-encode clips to insert keyframes at exact cut timestamps', false, true);
             if (state.splitChapters) add('--split-chapters', null, 'Splits output into separate chapter files');
           }
         }
@@ -1699,794 +1765,61 @@
         const plain = [];
         const html = [];
         const explains = [];
+        const reencodeFlags = [];
 
         tokens.forEach((t) => {
           const txt = t.rawUnquoted ? t.raw : (t.type === 'bin' || t.type === 'flag' ? t.raw : quoteArg(t.raw, state.shell, t.isPathWithEnv));
           plain.push(txt);
           const cls = t.type === 'bin' ? 'tok-bin' : t.type === 'flag' ? 'tok-flag' : t.type === 'val' ? 'tok-val' : 'tok-url';
           html.push(`<span class="${cls}${t.isPlaceholder ? ' tok-dim' : ''}">${escapeHtml(txt)}</span>`);
-          if (t.explain) explains.push({ flag: t.raw, desc: t.explain });
+          if (t.explain) explains.push({ flag: t.raw, desc: t.explain, reencodes: !!t.reencodes });
+          if (t.reencodes) reencodeFlags.push(t.valSummary || t.raw);
         });
 
         $('commandOutput').innerHTML = html.join(' ');
         $('commandOutput').dataset.plain = plain.join(' ');
 
+        // Update Global Re-Encode Status Pill
+        const pill = $('reencodeStatusPill');
+        if (reencodeFlags.length > 0) {
+          pill.className = 'reencode-pill warn';
+          pill.textContent = `⚡ Re-encode Forced (${reencodeFlags.length})`;
+          pill.title = `FFmpeg re-encoding triggered by: ${reencodeFlags.join(', ')} (click to view breakdown)`;
+        } else {
+          pill.className = 'reencode-pill safe';
+          pill.textContent = '✓ Stream Copy (No Re-encode)';
+          pill.title = 'No FFmpeg re-encoding flags active — fast, lossless downloads.';
+        }
+
+        // Update Audio Re-encode per-control badge & quality lock
+        const isAudioReencode = state.downloadMode === 'audio-only' && state.audioFormat !== 'best';
+        $('audioReencodeBadge').classList.toggle('hidden', !isAudioReencode);
+        $('optAudioQuality').disabled = state.audioFormat === 'best';
+
         $('explainList').innerHTML = explains.map((e) => `
-          <div class="explain-item">
-            <code class="mono" style="color:var(--emerald);flex-shrink:0;">${escapeHtml(e.flag)}</code>
-            <span style="color:var(--text-dim);">${escapeHtml(e.desc)}</span>
+          <div class="explain-item${e.reencodes ? ' is-reencode' : ''}">
+            <code class="mono" style="color:${e.reencodes ? 'var(--amber)' : 'var(--emerald)'};flex-shrink:0;">${escapeHtml(e.flag)}</code>
+            <span style="color:var(--text-dim);">
+              ${e.reencodes ? '<span class="reencode-badge" style="margin-right:4px;">⚡ RE-ENCODES</span>' : ''}${escapeHtml(e.desc)}
+            </span>
           </div>
         `).join('');
       }
-
-      // =======================================================================
-      // 4. YOUTUBE ERROR 153 FIX + MULTI-SOURCE DURATION FETCHING
-      // =======================================================================
-      function parseYouTubeUrl(url) {
-        try {
-          const u = new URL(url.trim());
-          const host = u.hostname.replace(/^www\./, '');
-          let videoId = null;
-          if (host === 'youtu.be') videoId = u.pathname.slice(1).split('/')[0];
-          else if (host.endsWith('youtube.com')) {
-            if (u.pathname === '/watch') videoId = u.searchParams.get('v');
-            else if (u.pathname.startsWith('/shorts/')) videoId = u.pathname.split('/')[2];
-            else if (u.pathname.startsWith('/live/')) videoId = u.pathname.split('/')[2];
-            else if (u.pathname.startsWith('/embed/')) videoId = u.pathname.split('/')[2];
-          }
-          return { videoId, listId: u.searchParams.get('list'), tParam: u.searchParams.get('t') };
-        } catch {
-          return { videoId: null, listId: null, tParam: null };
-        }
-      }
-
-      function applyFetchedDuration(seconds, sourceLabel) {
-        const dur = Math.floor(Number(seconds) || 0);
-        if (dur <= 0) return;
-        state.duration = dur;
-        state.endSec = dur;
-        $('manualDurationInput').value = formatTime(dur);
-        $('thumbDurPill').textContent = formatTime(dur);
-        $('thumbDurPill').classList.remove('hidden');
-        setStatus(`Duration loaded (${formatTime(dur)}) via ${sourceLabel}`, '#34d399');
-        updateSliderUI();
-        renderCommand();
-      }
-
-      function showThumbnailCard(videoId, badgeText, isFileHint = false) {
-        clearTimeout(embedReadyTimeout);
-        $('previewPlaceholder').classList.add('hidden');
-        $('embedContainer').classList.add('hidden');
-        $('embedContainer').innerHTML = '';
-        ytPlayer = null;
-        $('btnStartFromPlayer').classList.add('hidden');
-        $('btnEndFromPlayer').classList.add('hidden');
-
-        const card = $('thumbCard');
-        card.style.backgroundImage = `url('https://i.ytimg.com/vi/${videoId}/hqdefault.jpg')`;
-        $('thumbBadge').textContent = badgeText;
-        $('thumbTitle').textContent = currentMeta.title || `YouTube Video (${videoId})`;
-        $('thumbChannel').textContent = currentMeta.channel || 'YouTube';
-        $('thumbYtLink').href = `https://www.youtube.com/watch?v=${videoId}`;
-        $('btnTryEmbed').textContent = isFileHint ? 'Try Embed' : 'Retry Embed';
-        $('btnLocalServerInfo').classList.toggle('hidden', !isFileHint);
-        card.classList.remove('hidden');
-      }
-
-      function ensureYouTubeApiLoaded() {
-        if (window.YT && window.YT.Player) { ytApiReady = true; return; }
-        if (document.getElementById('yt-iframe-api')) return;
-        const s = document.createElement('script');
-        s.id = 'yt-iframe-api';
-        s.src = 'https://www.youtube.com/iframe_api';
-        document.head.appendChild(s);
-      }
-
-      window.onYouTubeIframeAPIReady = function () {
-        ytApiReady = true;
-        if (pendingEmbedId) {
-          const vid = pendingEmbedId;
-          pendingEmbedId = null;
-          mountSafeYouTubeEmbed(vid);
-        }
-      };
-
-      function mountSafeYouTubeEmbed(videoId) {
-        clearTimeout(embedReadyTimeout);
-        $('previewPlaceholder').classList.add('hidden');
-        $('thumbCard').classList.add('hidden');
-
-        const container = $('embedContainer');
-        container.classList.remove('hidden');
-        container.innerHTML = '';
-
-        // Manually build iframe with referrerpolicy="strict-origin-when-cross-origin"
-        // BEFORE attaching YT.Player so Firefox sends Referer on initial request (fixes Error 153)
-        const iframe = document.createElement('iframe');
-        iframe.id = 'ytPlayerFrame';
-        let src = `https://www.youtube-nocookie.com/embed/${videoId}?enablejsapi=1&rel=0&modestbranding=1`;
-        if (window.location.protocol === 'http:' || window.location.protocol === 'https:') {
-          src += `&origin=${encodeURIComponent(window.location.origin)}`;
-        }
-        iframe.src = src;
-        iframe.setAttribute('referrerpolicy', 'strict-origin-when-cross-origin');
-        iframe.setAttribute('allow', 'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture');
-        iframe.setAttribute('allowfullscreen', '');
-        container.appendChild(iframe);
-
-        let becameReady = false;
-        embedReadyTimeout = setTimeout(() => {
-          if (!becameReady && currentVideoId === videoId) {
-            showThumbnailCard(videoId, 'Embed timed out / blocked — showing thumbnail', isFileProtocol);
-          }
-        }, 5000);
-
-        ensureYouTubeApiLoaded();
-        if (!ytApiReady) {
-          pendingEmbedId = videoId;
-          return;
-        }
-
-        try {
-          ytPlayer = new YT.Player('ytPlayerFrame', {
-            events: {
-              onReady: () => {
-                becameReady = true;
-                clearTimeout(embedReadyTimeout);
-                $('btnStartFromPlayer').classList.remove('hidden');
-                $('btnEndFromPlayer').classList.remove('hidden');
-                if (ytPlayer && typeof ytPlayer.getDuration === 'function') {
-                  const d = Math.floor(ytPlayer.getDuration() || 0);
-                  if (d > 0) applyFetchedDuration(d, 'YouTube Player');
-                }
-              },
-              onStateChange: () => {
-                if (ytPlayer && typeof ytPlayer.getDuration === 'function') {
-                  const d = Math.floor(ytPlayer.getDuration() || 0);
-                  if (d > 0 && state.duration !== d) applyFetchedDuration(d, 'YouTube Player');
-                }
-              },
-              onError: (e) => {
-                becameReady = true;
-                clearTimeout(embedReadyTimeout);
-                const code = e && e.data ? e.data : '153';
-                showThumbnailCard(videoId, `Embed blocked (Error ${code}) — showing thumbnail`, isFileProtocol);
-                setStatus(`Embed blocked (Error ${code}) — thumbnail preview active`, '#fbbf24');
-              }
-            }
-          });
-        } catch {
-          showThumbnailCard(videoId, 'Embed unavailable — showing thumbnail', isFileProtocol);
-        }
-      }
-
-      function fetchMultiSourceMetadata(videoId, rawUrl) {
-        currentMeta = { title: '', channel: '' };
-        $('thumbDurPill').classList.add('hidden');
-
-        // 1. noembed for Title & Channel
-        fetch(`https://noembed.com/embed?url=${encodeURIComponent(`https://www.youtube.com/watch?v=${videoId}`)}`)
-          .then((r) => r.json())
-          .then((data) => {
-            if (currentVideoId !== videoId) return;
-            if (data && data.title) {
-              currentMeta.title = data.title;
-              currentMeta.channel = data.author_name || 'YouTube';
-              $('thumbTitle').textContent = currentMeta.title;
-              $('thumbChannel').textContent = currentMeta.channel;
-            }
-          })
-          .catch(() => {});
-
-        // 2. SponsorBlock Public API (CORS-enabled) for videoDuration
-        const sbCats = encodeURIComponent('["sponsor","intro","outro","selfpromo","interaction","music_offtopic","poi_highlight","filler","chapter"]');
-        fetch(`https://sponsor.ajay.app/api/skipSegments?videoID=${encodeURIComponent(videoId)}&categories=${sbCats}`)
-          .then((r) => (r.ok ? r.json() : null))
-          .then((data) => {
-            if (currentVideoId !== videoId || !Array.isArray(data) || !data.length) return;
-            const dur = data[0] && data[0].videoDuration;
-            if (dur && dur > 0) {
-              applyFetchedDuration(dur, 'SponsorBlock API');
-            }
-          })
-          .catch(() => {});
-
-        // 3. Optional User-Provided YouTube Data API v3 Key
-        const apiKey = (localStorage.getItem(API_KEY_STORAGE) || '').trim();
-        if (apiKey) {
-          fetch(`https://www.googleapis.com/youtube/v3/videos?part=contentDetails,snippet&id=${encodeURIComponent(videoId)}&key=${encodeURIComponent(apiKey)}`)
-            .then((r) => (r.ok ? r.json() : null))
-            .then((data) => {
-              if (currentVideoId !== videoId || !data || !data.items || !data.items.length) return;
-              const item = data.items[0];
-              if (item.snippet) {
-                currentMeta.title = item.snippet.title || currentMeta.title;
-                currentMeta.channel = item.snippet.channelTitle || currentMeta.channel;
-                $('thumbTitle').textContent = currentMeta.title;
-                $('thumbChannel').textContent = currentMeta.channel;
-              }
-              if (item.contentDetails && item.contentDetails.duration) {
-                const sec = parseIso8601Duration(item.contentDetails.duration);
-                if (sec > 0) applyFetchedDuration(sec, 'YouTube API v3');
-              }
-            })
-            .catch(() => {});
-        }
-      }
-
-      function handleUrlLoad() {
-        const url = $('urlInput').value.trim();
-        state.url = url;
-        renderCommand();
-
-        if (!url) {
-          currentVideoId = null;
-          $('playlistBanner').classList.add('hidden');
-          $('urlTimeHint').classList.add('hidden');
-          $('embedContainer').classList.add('hidden');
-          $('thumbCard').classList.add('hidden');
-          $('previewPlaceholder').classList.remove('hidden');
-          setStatus('Paste a YouTube URL to auto-fetch duration, or enter Total Duration manually.');
-          return;
-        }
-
-        const { videoId, listId, tParam } = parseYouTubeUrl(url);
-        $('playlistBanner').classList.toggle('hidden', !listId);
-        if (tParam) {
-          $('urlTimeHint').textContent = `URL t=${tParam}`;
-          $('urlTimeHint').classList.remove('hidden');
-        } else {
-          $('urlTimeHint').classList.add('hidden');
-        }
-
-        if (!videoId) {
-          currentVideoId = null;
-          setStatus('Non-YouTube URL — enter Total Duration manually for slider.', '#fbbf24');
-          return;
-        }
-
-        currentVideoId = videoId;
-        setStatus('Fetching video info & duration...', '#22d3ee');
-        fetchMultiSourceMetadata(videoId, url);
-
-        if (isFileProtocol) {
-          showThumbnailCard(videoId, 'file:// mode — click ? for local server tip', true);
-          setStatus('Loaded thumbnail (file:// mode). Duration auto-queried via API or edit manually.', '#fbbf24');
-        } else {
-          mountSafeYouTubeEmbed(videoId);
-        }
-      }
-
-      // =======================================================================
-      // 5. DUAL-THUMB RANGE SLIDER
-      // =======================================================================
-      function updateSliderUI() {
-        const max = Math.max(1, state.duration);
-        state.startSec = Math.max(0, Math.min(state.startSec, max));
-        state.endSec = Math.max(state.startSec, Math.min(state.endSec, max));
-
-        const sPct = state.rangeMode === 'from-start' ? 0 : (state.startSec / max) * 100;
-        const ePct = state.rangeMode === 'to-end' ? 100 : (state.endSec / max) * 100;
-
-        const startLocked = state.rangeMode === 'from-start' || state.rangeMode === 'from-url';
-        const endLocked = state.rangeMode === 'to-end' || state.rangeMode === 'from-url';
-
-        $('thumbStart').style.left = `${sPct}%`;
-        $('thumbEnd').style.left = `${ePct}%`;
-        $('dualRange').style.left = `${sPct}%`;
-        $('dualRange').style.width = `${Math.max(0, ePct - sPct)}%`;
-        $('thumbStart').classList.toggle('locked', startLocked);
-        $('thumbEnd').classList.toggle('locked', endLocked);
-
-        const sIn = $('startTimeInput');
-        const eIn = $('endTimeInput');
-        if (document.activeElement !== sIn) sIn.value = state.rangeMode === 'from-start' ? '00:00:00' : formatTime(state.startSec);
-        if (document.activeElement !== eIn) eIn.value = state.rangeMode === 'to-end' ? 'END (inf)' : formatTime(state.endSec);
-        sIn.disabled = startLocked;
-        eIn.disabled = endLocked;
-
-        $('sliderMid').textContent = formatTime(Math.floor(max / 2));
-        $('sliderMax').textContent = formatTime(max);
-
-        const effS = state.rangeMode === 'from-start' ? 0 : state.startSec;
-        const effE = state.rangeMode === 'to-end' ? max : state.endSec;
-        $('clipLenDisplay').textContent = state.rangeMode === 'from-url' ? 'From URL' : formatTime(Math.max(0, effE - effS));
-        $('sliderWrap').style.opacity = state.rangeMode === 'from-url' ? '0.35' : '1';
-      }
-
-      function initSlider() {
-        const track = $('dualTrack');
-        let dragging = null;
-
-        const posToSec = (clientX) => {
-          const r = track.getBoundingClientRect();
-          const ratio = Math.max(0, Math.min(1, (clientX - r.left) / r.width));
-          return Math.round(ratio * state.duration);
-        };
-
-        const move = (clientX) => {
-          if (!dragging) return;
-          const sec = posToSec(clientX);
-          if (dragging === 'start') {
-            state.startSec = Math.min(sec, state.endSec);
-            if ($('syncSeekToggle').checked && ytPlayer && typeof ytPlayer.seekTo === 'function') ytPlayer.seekTo(state.startSec, true);
-          } else {
-            state.endSec = Math.max(sec, state.startSec);
-            if ($('syncSeekToggle').checked && ytPlayer && typeof ytPlayer.seekTo === 'function') ytPlayer.seekTo(state.endSec, true);
-          }
-          updateSliderUI();
-          renderCommand();
-        };
-
-        const start = (which, e) => {
-          if (which === 'start' && (state.rangeMode === 'from-start' || state.rangeMode === 'from-url')) return;
-          if (which === 'end' && (state.rangeMode === 'to-end' || state.rangeMode === 'from-url')) return;
-          e.preventDefault();
-          dragging = which;
-          (which === 'start' ? $('thumbStart') : $('thumbEnd')).classList.add('active');
-        };
-
-        $('thumbStart').addEventListener('mousedown', (e) => start('start', e));
-        $('thumbEnd').addEventListener('mousedown', (e) => start('end', e));
-        $('thumbStart').addEventListener('touchstart', (e) => start('start', e), { passive: false });
-        $('thumbEnd').addEventListener('touchstart', (e) => start('end', e), { passive: false });
-
-        window.addEventListener('mousemove', (e) => move(e.clientX));
-        window.addEventListener('touchmove', (e) => { if (dragging && e.touches[0]) move(e.touches[0].clientX); }, { passive: false });
-        const end = () => {
-          if (!dragging) return;
-          $('thumbStart').classList.remove('active');
-          $('thumbEnd').classList.remove('active');
-          dragging = null;
-        };
-        window.addEventListener('mouseup', end);
-        window.addEventListener('touchend', end);
-      }
-
-      // =======================================================================
-      // 6. UI SYNC, PRESETS & HISTORY
-      // =======================================================================
-      function renderQueuedClips() {
-        const wrap = $('queuedClipsWrap');
-        wrap.classList.toggle('hidden', state.extraSections.length === 0);
-        wrap.innerHTML = state.extraSections.map((s, i) => `
-          <span class="clip-chip">${escapeHtml(s)} <button data-rmclip="${i}">&times;</button></span>
-        `).join('');
-        wrap.querySelectorAll('[data-rmclip]').forEach((b) => {
-          b.addEventListener('click', () => {
-            state.extraSections.splice(Number(b.dataset.rmclip), 1);
-            renderQueuedClips();
-            renderCommand();
-          });
-        });
-      }
-
-      function renderSponsorCats() {
-        const wrap = $('sponsorCatsList');
-        wrap.innerHTML = SPONSOR_CATS.map((c) => {
-          const on = state.sponsorCats.includes(c);
-          return `<button data-scat="${c}" class="chip-btn ${on ? 'active' : ''}">${c}</button>`;
-        }).join('');
-        wrap.querySelectorAll('[data-scat]').forEach((b) => {
-          b.addEventListener('click', () => {
-            const c = b.dataset.scat;
-            state.sponsorCats = state.sponsorCats.includes(c)
-              ? state.sponsorCats.filter((x) => x !== c)
-              : [...state.sponsorCats, c];
-            renderSponsorCats();
-            renderCommand();
-          });
-        });
-      }
-
-      function syncUIFromState() {
-        $('enableTimeRange').checked = state.enableTimeRange;
-        $('timeRangeBody').classList.toggle('disabled', !state.enableTimeRange);
-        document.querySelectorAll('.rmode-btn').forEach((b) => b.classList.toggle('active', b.dataset.rmode === state.rangeMode));
-        $('optForceKeyframes').checked = state.forceKeyframes;
-        $('optSplitChapters').checked = state.splitChapters;
-        renderQueuedClips();
-        updateSliderUI();
-
-        document.querySelectorAll('.dmode-btn').forEach((b) => b.classList.toggle('active', b.dataset.dmode === state.downloadMode));
-        $('optResolution').value = state.resolution;
-        $('optFps').value = state.fps;
-        $('optCustomFormat').value = state.customFormat;
-        $('optCodec').value = state.codec;
-        $('optContainer').value = state.container;
-        $('optRecodeVideo').value = state.recodeVideo;
-        $('optKeepVideo').checked = state.keepVideo;
-        $('optAudioFormat').value = state.audioFormat;
-        $('optAudioQuality').value = state.audioQuality;
-        $('optAudioCodec').value = state.audioCodec;
-
-        $('optPlaylistMode').value = state.playlistMode;
-        $('optPlaylistOrder').value = state.playlistOrder;
-        $('optPlaylistItems').value = state.playlistItems;
-        $('optMaxDownloads').value = state.maxDownloads;
-        $('optArchiveFile').value = state.archiveFile;
-        $('optDateAfter').value = state.dateAfter;
-        $('optDateBefore').value = state.dateBefore;
-        $('optMinFilesize').value = state.minFilesize;
-        $('optMaxFilesize').value = state.maxFilesize;
-        $('optMatchTitle').value = state.matchTitle;
-        $('optRejectTitle').value = state.rejectTitle;
-        $('optLiveFromStart').checked = state.liveFromStart;
-        $('optWaitForVideo').checked = state.waitForVideo;
-        $('optSkipLive').checked = state.skipLive;
-
-        $('optSubMode').value = state.subMode;
-        $('optSubFormat').value = state.subFormat;
-        $('optSubLangs').value = state.subLangs;
-        $('optEmbedSubs').checked = state.embedSubs;
-        $('optEmbedMeta').checked = state.embedMeta;
-        $('optEmbedThumb').checked = state.embedThumb;
-        $('optEmbedChapters').checked = state.embedChapters;
-        $('optWriteThumb').checked = state.writeThumb;
-        $('optWriteDesc').checked = state.writeDesc;
-        $('optWriteInfoJson').checked = state.writeInfoJson;
-        $('optSponsorMode').value = state.sponsorMode;
-        renderSponsorCats();
-
-        $('optSaveDir').value = state.saveDir;
-        $('optOutputTemplate').value = state.outputTemplate;
-        $('optOverwrite').value = state.overwrite;
-        $('optWinFilenames').checked = state.winFilenames;
-        $('optRestrictFilenames').checked = state.restrictFilenames;
-        $('optCookiesBrowser').value = state.cookiesBrowser;
-        $('optSpeedLimit').value = state.speedLimit;
-        $('optFragments').value = state.fragments;
-        $('fragVal').textContent = state.fragments;
-        $('optRetries').value = state.retries;
-        $('optSleep').value = state.sleep;
-        $('optProxy').value = state.proxy;
-        $('optNoMtime').checked = state.noMtime;
-        $('optIgnoreErrors').checked = state.ignoreErrors;
-        $('optSimulate').checked = state.simulate;
-        $('optVerbose').checked = state.verbose;
-        $('optQuiet').checked = state.quiet;
-        $('optExtraArgs').value = state.extraArgs;
-      }
-
-      function applyPreset(name) {
-        if (name === 'best') {
-          Object.assign(state, { downloadMode: 'video-audio', resolution: 'best', codec: 'any', container: 'auto', recodeVideo: 'none', enableTimeRange: false });
-        } else if (name === 'mp4') {
-          Object.assign(state, { downloadMode: 'video-audio', resolution: '1080', codec: 'h264', container: 'mp4', recodeVideo: 'none' });
-        } else if (name === 'mp3') {
-          Object.assign(state, { downloadMode: 'audio-only', audioFormat: 'mp3', audioQuality: '0', embedMeta: true, embedThumb: true });
+// ... existing code ... -->
         } else if (name === 'clip') {
-          Object.assign(state, { downloadMode: 'video-audio', enableTimeRange: true, rangeMode: 'custom', forceKeyframes: true });
+          Object.assign(state, { downloadMode: 'video-audio', enableTimeRange: true, rangeMode: 'custom', forceKeyframes: false });
           if (state.endSec === state.duration && state.duration > 60) { state.startSec = 0; state.endSec = 60; }
         } else if (name === 'playlist') {
-          Object.assign(state, { downloadMode: 'video-audio', playlistMode: 'yes', outputTemplate: '%(playlist_title)s/%(playlist_index)02d - %(title)s.%(ext)s', archiveFile: 'archive.txt', ignoreErrors: true });
-        } else if (name === '4k') {
-          Object.assign(state, { downloadMode: 'video-audio', resolution: '2160', codec: 'any', container: 'mkv', recodeVideo: 'none' });
-        } else if (name === 'formats') {
-          state.downloadMode = 'list-formats';
-        }
-        syncUIFromState();
-        renderCommand();
-        showToast(`Preset applied: ${name.toUpperCase()}`, 'success');
-      }
-
-      function getHistory() {
-        try { return JSON.parse(localStorage.getItem(HISTORY_STORAGE) || '[]'); } catch { return []; }
-      }
-      function saveHistory(cmd) {
-        if (!cmd) return;
-        let h = getHistory().filter((x) => x.cmd !== cmd);
-        h.unshift({ cmd, ts: new Date().toLocaleTimeString() });
-        try { localStorage.setItem(HISTORY_STORAGE, JSON.stringify(h.slice(0, 12))); } catch {}
-        renderHistory();
-      }
-      function renderHistory() {
-        const h = getHistory();
-        $('historyCount').textContent = h.length;
-        const list = $('historyList');
-        if (!h.length) {
-          list.innerHTML = '<span class="muted" style="text-align:center;padding:14px;">No commands copied yet.</span>';
-          return;
-        }
-        list.innerHTML = h.map((item, i) => `
-          <div class="subcard" style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
-            <div style="min-width:0;flex:1;">
-              <div class="mono truncate" style="color:var(--cyan);font-size:11.5px;">${escapeHtml(item.cmd)}</div>
-              <div style="font-size:10px;color:var(--text-muted);">${escapeHtml(item.ts)}</div>
-            </div>
-            <div style="display:flex;gap:4px;flex-shrink:0;">
-              <button data-hcopy="${i}" class="btn-xs">Copy</button>
-              <button data-hdel="${i}" class="btn-xs btn-danger">&times;</button>
-            </div>
-          </div>
-        `).join('');
-        list.querySelectorAll('[data-hcopy]').forEach((b) => b.addEventListener('click', () => {
-          copyText(h[Number(b.dataset.hcopy)].cmd);
-          showToast('Copied from history!', 'success');
-        }));
-        list.querySelectorAll('[data-hdel]').forEach((b) => b.addEventListener('click', () => {
-          h.splice(Number(b.dataset.hdel), 1);
-          try { localStorage.setItem(HISTORY_STORAGE, JSON.stringify(h)); } catch {}
-          renderHistory();
-        }));
-      }
-
-      // =======================================================================
-      // 7. EVENT BINDING
-      // =======================================================================
-      function bindEvents() {
-        // Shell switcher
-        document.querySelectorAll('.shell-btn').forEach((b) => b.addEventListener('click', () => {
-          state.shell = b.dataset.shell;
-          document.querySelectorAll('.shell-btn').forEach((x) => x.classList.toggle('active', x.dataset.shell === state.shell));
-          renderCommand();
-        }));
-
+// ... existing code ... -->
         // Explain floating popover
         $('btnExplain').addEventListener('click', () => $('explainPopover').classList.toggle('hidden'));
+        $('reencodeStatusPill').addEventListener('click', () => $('explainPopover').classList.toggle('hidden'));
         $('btnCloseExplain').addEventListener('click', () => $('explainPopover').classList.add('hidden'));
-
-        // Copy & Download .bat
-        $('btnCopyCmd').addEventListener('click', () => {
-          const cmd = $('commandOutput').dataset.plain || '';
-          copyText(cmd);
-          saveHistory(cmd);
-          showToast('Command copied to clipboard!', 'success');
-        });
-        $('btnDownloadBat').addEventListener('click', () => {
-          const prev = state.shell;
-          state.shell = 'bat';
-          const batCmd = buildTokens().map((t) =>
-            t.rawUnquoted ? t.raw : (t.type === 'bin' || t.type === 'flag' ? t.raw : quoteArg(t.raw, 'bat', t.isPathWithEnv))
-          ).join(' ');
-          state.shell = prev;
-          const blob = new Blob([`@echo off\r\nchcp 65001 >nul\r\n${batCmd}\r\necho.\r\npause\r\n`], { type: 'application/x-bat' });
-          const a = document.createElement('a');
-          a.href = URL.createObjectURL(blob);
-          a.download = 'yt-dlp-download.bat';
-          a.click();
-          URL.revokeObjectURL(a.href);
-          showToast('Downloaded yt-dlp-download.bat', 'success');
-        });
-
-        // Presets & Reset
-        document.querySelectorAll('.preset-btn').forEach((b) => b.addEventListener('click', () => applyPreset(b.dataset.preset)));
+// ... existing code ... -->
         $('btnResetAll').addEventListener('click', () => {
           Object.assign(state, {
             enableTimeRange: false, rangeMode: 'custom', startSec: 0, endSec: state.duration, extraSections: [],
-            forceKeyframes: true, splitChapters: false, downloadMode: 'video-audio', resolution: 'best', fps: 'any',
+            forceKeyframes: false, splitChapters: false, downloadMode: 'video-audio', resolution: 'best', fps: 'any',
             customFormat: '', codec: 'any', container: 'auto', recodeVideo: 'none', keepVideo: false,
             audioFormat: 'best', audioQuality: 'default', audioCodec: 'any', playlistMode: 'auto', playlistOrder: 'default',
-            playlistItems: '', maxDownloads: '', archiveFile: '', dateAfter: '', dateBefore: '', minFilesize: '',
-            maxFilesize: '', matchTitle: '', rejectTitle: '', liveFromStart: false, waitForVideo: false, skipLive: false,
-            subMode: 'none', subFormat: 'best', subLangs: '', embedSubs: false, embedMeta: false, embedThumb: false,
-            embedChapters: false, writeThumb: false, writeDesc: false, writeInfoJson: false, sponsorMode: 'off',
-            sponsorCats: ['sponsor'], saveDir: '', outputTemplate: '', overwrite: 'default', winFilenames: false,
-            restrictFilenames: false, cookiesBrowser: '', speedLimit: '', fragments: 1, retries: '', sleep: '',
-            proxy: '', noMtime: false, ignoreErrors: false, simulate: false, verbose: false, quiet: false, extraArgs: ''
-          });
-          syncUIFromState();
-          renderCommand();
-          showToast('Reset all settings');
-        });
-
-        // Tabs
-        document.querySelectorAll('.tab-btn').forEach((b) => b.addEventListener('click', () => {
-          const t = b.dataset.tab;
-          document.querySelectorAll('.tab-btn').forEach((x) => x.classList.toggle('active', x.dataset.tab === t));
-          document.querySelectorAll('.tab-panel').forEach((p) => p.classList.toggle('hidden', p.id !== `tab-${t}`));
-        }));
-
-        // URL & Batch
-        $('multiUrlToggle').addEventListener('change', (e) => {
-          state.multiUrl = e.target.checked;
-          $('singleUrlWrap').classList.toggle('hidden', state.multiUrl);
-          $('multiUrlWrap').classList.toggle('hidden', !state.multiUrl);
-          renderCommand();
-        });
-        $('urlInput').addEventListener('input', handleUrlLoad);
-        $('btnLoadInfo').addEventListener('click', handleUrlLoad);
-        $('multiUrlInput').addEventListener('input', (e) => { state.multiUrls = e.target.value; renderCommand(); });
-
-        // API Key Popover
-        $('btnApiKey').addEventListener('click', () => {
-          $('ytApiKeyInput').value = localStorage.getItem(API_KEY_STORAGE) || '';
-          $('apiKeyPopover').classList.toggle('hidden');
-        });
-        $('btnCloseApiKey').addEventListener('click', () => $('apiKeyPopover').classList.add('hidden'));
-        $('btnSaveApiKey').addEventListener('click', () => {
-          try { localStorage.setItem(API_KEY_STORAGE, $('ytApiKeyInput').value.trim()); } catch {}
-          $('apiKeyPopover').classList.add('hidden');
-          showToast('YouTube API key saved locally', 'success');
-          if (currentVideoId) handleUrlLoad();
-        });
-
-        // Local Server Popover & Try Embed
-        $('btnLocalServerInfo').addEventListener('click', () => $('localServerPopover').classList.toggle('hidden'));
-        $('btnCloseLocalServer').addEventListener('click', () => $('localServerPopover').classList.add('hidden'));
-        $('btnCopyServerCmd').addEventListener('click', () => {
-          copyText('python -m http.server 8765');
-          showToast('Copied local server command!', 'success');
-        });
-        $('btnTryEmbed').addEventListener('click', () => {
-          if (currentVideoId) mountSafeYouTubeEmbed(currentVideoId);
-        });
-
-        // Playlist Banner
-        $('btnBannerSingle').addEventListener('click', () => { state.playlistMode = 'no'; syncUIFromState(); renderCommand(); });
-        $('btnBannerPlaylist').addEventListener('click', () => { state.playlistMode = 'yes'; syncUIFromState(); renderCommand(); });
-
-        // Time Range Controls
-        $('enableTimeRange').addEventListener('change', (e) => { state.enableTimeRange = e.target.checked; syncUIFromState(); renderCommand(); });
-        document.querySelectorAll('.rmode-btn').forEach((b) => b.addEventListener('click', () => { state.rangeMode = b.dataset.rmode; syncUIFromState(); renderCommand(); }));
-        $('manualDurationInput').addEventListener('change', (e) => {
-          const sec = Math.max(1, parseTime(e.target.value));
-          state.duration = sec;
-          if (state.endSec > sec || state.endSec === 0) state.endSec = sec;
-          e.target.value = formatTime(sec);
-          updateSliderUI();
-          renderCommand();
-        });
-        $('btnCopyDurCmd').addEventListener('click', () => {
-          const u = state.url.trim() || 'https://www.youtube.com/watch?v=VIDEO_ID';
-          copyText(`yt-dlp --print duration_string "${u}"`);
-          showToast('Copied duration query command!', 'success');
-        });
-        $('startTimeInput').addEventListener('change', (e) => { state.startSec = Math.max(0, Math.min(parseTime(e.target.value), state.endSec)); updateSliderUI(); renderCommand(); });
-        $('endTimeInput').addEventListener('change', (e) => { state.endSec = Math.max(state.startSec, Math.min(parseTime(e.target.value), state.duration)); updateSliderUI(); renderCommand(); });
-
-        document.querySelectorAll('.nudge').forEach((b) => b.addEventListener('click', () => {
-          const [which, dStr] = b.dataset.nudge.split(':');
-          const d = parseInt(dStr, 10);
-          if (which === 'start' && state.rangeMode !== 'from-start' && state.rangeMode !== 'from-url') {
-            state.startSec = Math.max(0, Math.min(state.startSec + d, state.endSec));
-          } else if (which === 'end' && state.rangeMode !== 'to-end' && state.rangeMode !== 'from-url') {
-            state.endSec = Math.max(state.startSec, Math.min(state.endSec + d, state.duration));
-          }
-          updateSliderUI();
-          renderCommand();
-        }));
-
-        const setFromPlayer = (which) => {
-          if (!ytPlayer || typeof ytPlayer.getCurrentTime !== 'function') {
-            showToast('Live player not active — drag slider or type timestamp', 'warn');
-            return;
-          }
-          state.enableTimeRange = true;
-          const t = Math.floor(ytPlayer.getCurrentTime());
-          if (which === 'start') state.startSec = Math.min(t, state.endSec);
-          else state.endSec = Math.max(t, state.startSec);
-          syncUIFromState();
-          renderCommand();
-          showToast(`${which === 'start' ? 'Start' : 'End'} set to ${formatTime(t)}`, 'success');
-        };
-        $('btnStartFromPlayer').addEventListener('click', () => setFromPlayer('start'));
-        $('btnEndFromPlayer').addEventListener('click', () => setFromPlayer('end'));
-        $('btnPlayerSetStart').addEventListener('click', () => setFromPlayer('start'));
-        $('btnPlayerSetEnd').addEventListener('click', () => setFromPlayer('end'));
-
-        $('btnPlayerPreview').addEventListener('click', () => {
-          if (!ytPlayer || typeof ytPlayer.seekTo !== 'function') {
-            showToast('Live player not active (thumbnail mode)', 'warn');
-            return;
-          }
-          clearInterval(clipPreviewInterval);
-          const s = state.rangeMode === 'from-start' ? 0 : state.startSec;
-          const e = state.rangeMode === 'to-end' ? state.duration : state.endSec;
-          ytPlayer.seekTo(s, true);
-          ytPlayer.playVideo();
-          clipPreviewInterval = setInterval(() => {
-            if (!ytPlayer || typeof ytPlayer.getCurrentTime !== 'function') return clearInterval(clipPreviewInterval);
-            if (ytPlayer.getCurrentTime() >= e) { ytPlayer.pauseVideo(); clearInterval(clipPreviewInterval); }
-          }, 250);
-        });
-
-        $('btnQueueClip').addEventListener('click', () => {
-          const sec = state.rangeMode === 'to-end' ? `*${formatTime(state.startSec)}-inf`
-            : state.rangeMode === 'from-start' ? `*00:00:00-${formatTime(state.endSec)}`
-            : `*${formatTime(state.startSec)}-${formatTime(state.endSec)}`;
-          state.extraSections.push(sec);
-          renderQueuedClips();
-          renderCommand();
-        });
-
-        // Generic binding helper for simple inputs/selects/checkboxes
-        const bind = (id, key, evt = 'change', isCheck = false) => {
-          $(id).addEventListener(evt, (e) => {
-            state[key] = isCheck ? e.target.checked : e.target.value;
-            renderCommand();
-          });
-        };
-
-        bind('optForceKeyframes', 'forceKeyframes', 'change', true);
-        bind('optSplitChapters', 'splitChapters', 'change', true);
-
-        document.querySelectorAll('.dmode-btn').forEach((b) => b.addEventListener('click', () => {
-          state.downloadMode = b.dataset.dmode;
-          syncUIFromState();
-          renderCommand();
-        }));
-        bind('optResolution', 'resolution');
-        bind('optFps', 'fps');
-        bind('optCustomFormat', 'customFormat', 'input');
-        bind('optCodec', 'codec');
-        bind('optContainer', 'container');
-        bind('optRecodeVideo', 'recodeVideo');
-        bind('optKeepVideo', 'keepVideo', 'change', true);
-        bind('optAudioFormat', 'audioFormat');
-        bind('optAudioQuality', 'audioQuality');
-        bind('optAudioCodec', 'audioCodec');
-
-        bind('optPlaylistMode', 'playlistMode');
-        bind('optPlaylistOrder', 'playlistOrder');
-        bind('optPlaylistItems', 'playlistItems', 'input');
-        bind('optMaxDownloads', 'maxDownloads', 'input');
-        bind('optArchiveFile', 'archiveFile', 'input');
-        bind('optDateAfter', 'dateAfter');
-        bind('optDateBefore', 'dateBefore');
-        bind('optMinFilesize', 'minFilesize', 'input');
-        bind('optMaxFilesize', 'maxFilesize', 'input');
-        bind('optMatchTitle', 'matchTitle', 'input');
-        bind('optRejectTitle', 'rejectTitle', 'input');
-        bind('optLiveFromStart', 'liveFromStart', 'change', true);
-        bind('optWaitForVideo', 'waitForVideo', 'change', true);
-        bind('optSkipLive', 'skipLive', 'change', true);
-
-        bind('optSubMode', 'subMode');
-        bind('optSubFormat', 'subFormat');
-        bind('optSubLangs', 'subLangs', 'input');
-        bind('optEmbedSubs', 'embedSubs', 'change', true);
-        bind('optEmbedMeta', 'embedMeta', 'change', true);
-        bind('optEmbedThumb', 'embedThumb', 'change', true);
-        bind('optEmbedChapters', 'embedChapters', 'change', true);
-        bind('optWriteThumb', 'writeThumb', 'change', true);
-        bind('optWriteDesc', 'writeDesc', 'change', true);
-        bind('optWriteInfoJson', 'writeInfoJson', 'change', true);
-        bind('optSponsorMode', 'sponsorMode');
-
-        bind('optSaveDir', 'saveDir', 'input');
-        bind('optOutputTemplate', 'outputTemplate', 'input');
-        document.querySelectorAll('.token-chip').forEach((b) => b.addEventListener('click', () => {
-          state.outputTemplate += b.dataset.token;
-          $('optOutputTemplate').value = state.outputTemplate;
-          renderCommand();
-        }));
-        bind('optOverwrite', 'overwrite');
-        bind('optWinFilenames', 'winFilenames', 'change', true);
-        bind('optRestrictFilenames', 'restrictFilenames', 'change', true);
-        bind('optCookiesBrowser', 'cookiesBrowser');
-        bind('optSpeedLimit', 'speedLimit', 'input');
-        $('optFragments').addEventListener('input', (e) => {
-          state.fragments = Number(e.target.value);
-          $('fragVal').textContent = state.fragments;
-          renderCommand();
-        });
-        bind('optRetries', 'retries', 'input');
-        bind('optSleep', 'sleep', 'input');
-        bind('optProxy', 'proxy', 'input');
-        bind('optNoMtime', 'noMtime', 'change', true);
-        bind('optIgnoreErrors', 'ignoreErrors', 'change', true);
-        bind('optSimulate', 'simulate', 'change', true);
-        bind('optVerbose', 'verbose', 'change', true);
-        bind('optQuiet', 'quiet', 'change', true);
-        bind('optExtraArgs', 'extraArgs', 'input');
-
-        $('btnClearHistory').addEventListener('click', () => {
-          try { localStorage.removeItem(HISTORY_STORAGE); } catch {}
-          renderHistory();
-          showToast('History cleared');
-        });
-      }
-
-      // =======================================================================
-      // 8. INIT
-      // =======================================================================
-      initSlider();
-      bindEvents();
-      syncUIFromState();
-      renderHistory();
-      renderCommand();
-    })();
-  </script>
-</body>
-</html>
+// ... existing code ... -->
